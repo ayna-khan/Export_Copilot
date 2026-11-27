@@ -13,7 +13,7 @@ Every package, API, model, dataset and font used by Export Copilot. Updated as w
 | Google OR-Tools | 9.11.4210 | CP-SAT solver: Factory Alliance Builder, Certification ROI | Apache-2.0 |
 | ReportLab | 4.2.5 | PDF generation (quotation, export package) | BSD |
 | PyMuPDF | 1.25.1 | PDF text extraction for uploaded RFQs | AGPL-3.0 |
-| anthropic (Python SDK) | 2.14.0 | Claude API client (extraction, explanations, drafts) | MIT |
+| httpx | 0.28.1 | HTTP client for the Groq API | BSD-3 |
 | SQLAlchemy | 2.0.36 | ORM (SQLite locally, Postgres in production) | MIT |
 | argon2-cffi | 23.1.0 | Password hashing | MIT |
 | PyJWT | 2.10.1 | JWT auth tokens | MIT |
@@ -29,7 +29,9 @@ Every package, API, model, dataset and font used by Export Copilot. Updated as w
 
 | Name | Purpose | Notes |
 |---|---|---|
-| Anthropic Claude API — model `claude-opus-5-5` (configurable via `LLM_MODEL`) | RFQ field extraction, Roman-Urdu normalisation, plain-language explanations, outreach drafts | Optional. Never does arithmetic used in quotes. App works without it (rule-based fallback + replay cache). |
+| Groq API (free tier), model `openai/gpt-oss-120b` (`LLM_MODEL`) | RFQ field extraction, Roman-Urdu intake, rewording | Optional. Never does arithmetic used in quotes. Rule-based fallback without it. |
+| Groq API, model `qwen/qwen3.8-27b` (`VISION_MODEL`, preview model) | Machine Eye photos, reading scanned RFQs | Optional. Results are AI suggested until confirmed. |
+| Groq API, model `whisper-large-v3-turbo` (`STT_MODEL`) | Speech-to-text when the browser has none | Optional. Audio is not stored by us. |
 | Web Speech API (browser) | Voice intake (ur-PK / en-PK) | Built into the browser; no data sent to us beyond the transcript. |
 
 ## Datasets (all in `apps/api/seeds/`, every record carries provenance)
@@ -40,8 +42,8 @@ See `docs/DATA_SOURCES.md`. Demo buyers, partner factories and market scores are
 
 | Name | Purpose | Licence |
 |---|---|---|
-| Plus Jakarta Sans (Google Fonts) | Latin UI | OFL-1.1 |
-| Noto Naskh Arabic (Google Fonts for web; TTF from github.com/notofonts embedded in PDFs at `apps/api/assets/fonts`, licence file included) | Urdu UI & PDFs | OFL-1.1 |
+| Plus Jakarta Sans (self-hosted via `@fontsource` 5.1.0) | Latin UI | OFL-1.1 |
+| Noto Naskh Arabic (self-hosted via `@fontsource` 5.1.0 for web; TTF from github.com/notofonts embedded in PDFs at `apps/api/assets/fonts`, licence file included) | Urdu UI & PDFs | OFL-1.1 |
 
 ## Frontend — `apps/web/package.json` (exact versions pinned)
 
@@ -56,6 +58,7 @@ See `docs/DATA_SOURCES.md`. Demo buyers, partner factories and market scores are
 | Vite / @vitejs/plugin-react | 5.4.x / 4.3.x | Build tooling | MIT |
 | TypeScript | 5.6.3 | Strict typing | Apache-2.0 |
 | Tailwind CSS / PostCSS / Autoprefixer | 3.4.15 / 8.4.49 / 10.4.20 | Styling with design tokens | MIT |
+| @fontsource/plus-jakarta-sans, @fontsource/noto-naskh-arabic | 5.1.0 | Self-hosted fonts | OFL-1.1 |
 | Playwright | 1.49.0 | End-to-end test of the demo path | Apache-2.0 |
 | psycopg (binary) | 3.2.3 | Postgres driver (production) | LGPL-3.0 |
 | email-validator | 2.2.0 | Email validation for sign-up | Unlicense |
@@ -64,7 +67,9 @@ See `docs/DATA_SOURCES.md`. Demo buyers, partner factories and market scores are
 GitHub Actions (`.github/workflows/ci.yml`): actions/checkout@v4, actions/setup-python@v5, actions/setup-node@v4. It runs ruff, pytest, ESLint, the TypeScript build and Playwright e2e.
 
 ## Hosting (planned)
-Vercel (frontend), Render (API + Postgres free tier). No analytics or tracking scripts are included.
+Render (Docker web service + Postgres, free tier). No analytics or tracking scripts are included.
 
 ## Development assistance
-Claude (Anthropic) was used as an AI coding assistant during the hackathon.
+Claude Code (Anthropic) was used as an AI coding assistant during the hackathon.
+
+Container base images: `node:22-slim`, `python:3.12-slim`.

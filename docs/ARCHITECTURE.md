@@ -1,19 +1,22 @@
 # Architecture
 
 ```
- Browser (React PWA, Vercel)
+ Browser (React PWA)  ── sends X-Factory-Profile (own factory, never stored for guests)
    │  REST + Server-Sent Events (/api/run/stream)
    ▼
- FastAPI (Render) ── app/main.py  routers, validation, rate limiting, friendly errors
+ FastAPI (Render, same origin serves the web app) ── app/main.py  routers, validation, rate limiting, friendly errors
    ├── app/services/        orchestration & domain services
    │     pipeline.py        Reverse Engineering Run (11 isolated stages, generator → SSE)
-   │     rfq.py             RFQ translator: rule parser + optional Claude; source spans; injection guard
+   │     rfq.py             RFQ translator: rule parser + optional LLM; source spans; injection guard
    │     trust.py           Buyer Trust Shield heuristics
    │     compliance.py      HS top-3 retrieval, rule base, statuses, dependency graph
    │     discovery.py       Export DNA ladder, market ranking
    │     negotiation.py     Dojo: deterministic buyer moves, LLM only rephrases
    │     voice.py           Roman-Urdu fallback parser
-   ├── app/ai/llm.py        Claude wrapper (structured JSON output → Pydantic validation, retry ≤2, timeouts, None ⇒ fallback)
+   │     vision.py          Machine Eye, scan OCR, upload type sniffing
+   │     cluster.py         anonymised aggregates for chambers
+   ├── app/profile.py       validated per-request factory profile
+   ├── app/ai/llm.py        Groq wrapper (structured JSON output → Pydantic validation, retry ≤2, timeouts, None ⇒ fallback)
    ├── app/documents/       ReportLab quotation PDF, WhatsApp summaries, outreach email
    ├── app/security/        argon2, JWT, signed share links (HMAC), rate limiter
    ├── app/db.py            SQLAlchemy: users, profiles, share packages, audit log (SQLite local / Postgres prod)
@@ -34,7 +37,7 @@
 - **Simulation profit is in PKR.** Costs are paid in PKR and revenue is converted at the FX rate on the day of receipt, which is how a maker actually experiences the deal.
 - **The pipeline is resilient.** Each stage is wrapped; a failure emits a `failed` event with a plain message and the run continues.
 - **Honest timing.** The server reports real elapsed time, and the UI paces the animation separately and shows both.
-- **Without an LLM, everything still works.** The Claude path enriches extraction and wording only.
+- **Without an LLM, everything still works.** The LLM path enriches extraction and wording only.
 
 ## Data model
 

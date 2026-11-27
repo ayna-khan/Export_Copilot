@@ -9,7 +9,7 @@
 | 0:35 | Result panel | "GO WITH CONDITIONS. The margin at the buyer's USD 8.90 is 13.5%: workable. Walk away below 8.36, open at 9.88. Tap any number…" (open the Glass-Box drawer) "…formula, inputs, source. The money maths is tested code, never AI." |
 | 0:55 | RFQ Translator | "Every requirement is linked to the buyer's exact sentence. Missing details become questions to send. The BSCI audit is required, and FIFA Quality is only 'a plus'." |
 | 1:05 | Alliance | "12,000 balls is too many for one workshop. CP-SAT builds a three-workshop alliance. A small factory can't fill this order, but three together can." |
-| 1:20 | Simulator | "5,000 simulated futures. 17% chance of loss, and most of that risk comes from the missing BSCI audit. Untick it: the loss chance falls to about 2%. The Certification ROI planner shows the audit pays back in months." |
+| 1:20 | Simulator | "5,000 simulated futures. About 19% chance of loss, and most of that risk comes from the missing BSCI audit. Untick it: the loss chance falls to about 5%. The Certification ROI planner shows the audit pays back in months." |
 | 1:35 | Run → scam inquiry | "Now an 'urgent' Gmail order with an overpayment cheque and a vendor fee: NO-GO. The Trust Shield explains why." |
 | 1:45 | Documents | "Quotation PDF and a WhatsApp summary in English and Urdu, with provenance on every number. Your factory is local. Your opportunities aren't." |
 
@@ -22,6 +22,6 @@
 
 ## Likely jury questions
 - *Is the data real?* The engines and the compliance sources are real. Buyers, partners and market scores are simulated and labelled on screen. Here is how real data plugs in (adapters with provenance).
-- *What does the AI actually do?* It reads and explains. It never prices. Without an API key, the whole demo still runs.
+- *What does the AI actually do?* It reads and explains. It never prices. Without an API key, the whole demo still runs. Say that figures come from simulated demo data.
 - *What if the LLM hallucinates?* Fields are accepted only when their quote exists in the document, and numbers are re-parsed by code.
 - *How do you make money?* Chambers of commerce and trade bodies (aggregate insights), export-service partners, and premium packages for makers.

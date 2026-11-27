@@ -260,7 +260,7 @@ export function SettingsPage() {
         <ul className="space-y-2 text-sm">
           <li>• Your costs, margins, customers and documents are <b>private by default</b>. Nothing is shared without your explicit action.</li>
           <li>• Share links are <b>signed, expire</b>, and can be <b>revoked</b> any time. Every share and export is recorded in an audit log.</li>
-          <li>• We <b>never use your data to train AI models</b>. When AI is used to read a buyer’s email, only that text is sent.</li>
+          <li>• We <b>never use your data to train AI models</b>. When AI is on, only the text, photo or audio you submit is sent to our AI provider (Groq) for that request.</li>
           <li>• You can <b>download</b> or <b>delete</b> all your data at any time.</li>
         </ul>
         <p className="urdu mt-3 text-base" dir="rtl" lang="ur">آپ کا ڈیٹا صرف آپ کا ہے۔ آپ کی اجازت کے بغیر کچھ شیئر نہیں ہوتا، اور آپ کسی بھی وقت اپنا ڈیٹا ڈاؤن لوڈ یا ختم کر سکتے ہیں۔</p>

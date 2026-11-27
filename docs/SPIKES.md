@@ -1,5 +1,7 @@
 # Phase 0 risk spikes
 
+> Update: the AI layer now uses Groq's free tier instead of the Anthropic API (see DEPENDENCIES.md). Spike 1 below records the original Phase 0 run; re-run `python spikes/spike_llm.py [photo.jpg]` with `GROQ_API_KEY` set.
+
 Run date: 2026-11-28, Windows 11, Python 3.12.10. Scripts are in `apps/api/spikes/` and are re-runnable (`python spikes/<name>.py`).
 
 | # | Spike | Result | Timing | Fallback |

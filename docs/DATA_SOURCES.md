@@ -5,7 +5,7 @@ All seed data lives in `apps/api/seeds/` (versioned JSON). Each file has a `_met
 | File | Kind | Notes |
 |---|---|---|
 | `demo_factory.json` | SIMULATED | Fictional "Noor Sports Works (demo)", Sialkot. Costs are realistic-looking placeholders, not market data. |
-| `demo_rfqs.json` | SIMULATED | Three invented inquiries: a genuine-looking German retailer RFQ, a scam-indicator sample, and a prompt-injection sample. |
+| `demo_rfqs.json` | SIMULATED | Four invented inquiries: a surgical-instrument order, a genuine-looking German retailer RFQ, a scam-indicator sample, and a prompt-injection sample. |
 | `partner_factories.json` | SIMULATED | Five fictional partner workshops for the Alliance Builder. |
 | `buyer_signals.json` | SIMULATED | Twelve invented buyer-intent records. Signal *types* mirror real public sources (procurement notices, trade-fair exhibitor lists, sourcing pages). No website is scraped. |
 | `markets.json` | SIMULATED scores + PUBLIC_SOURCE notes | Criterion scores illustrate the ranking method. Trade-preference notes cite the European Commission (GSP+ / Access2Markets), GOV.UK (DCTS) and USTR (US GSP), each marked "verify". |

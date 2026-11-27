@@ -7,9 +7,11 @@ Export Copilot is an AI-powered export intelligence and execution platform for s
 
 > A Sialkot workshop owner with 40 families depending on him holds a world-class football in his hands, and a German buyer's email he can't confidently answer. Pakistan's makers don't lack talent. They lack access to intelligence.
 
-- **Live demo:** _add the deployed URL here_ (Vercel frontend) · API health: `<api-url>/api/health`
+- **Live demo:** _add the deployed URL here_ · health check: `<url>/api/health`
 - **Walkthrough video (≤ 2 min):** _add link_
-- **Slide deck:** _add link_
+- **Slide deck:** [docs/Export_Copilot_Deck.pdf](docs/Export_Copilot_Deck.pdf)
+- **Team:** Ayna and Adan
+- **Demo access:** no sign-up needed (open the link and press *Try the Sialkot demo*)
 
 ---
 
@@ -21,7 +23,7 @@ One button runs the whole pipeline and streams each step live (Server-Sent Event
 |---|---|---|---|
 | 1 | **Export DNA** | Capability profile, radar, and an opportunity ladder (Ready now → One step away → Needs investment) | curated capability map |
 | 2 | **Market discovery** | Markets ranked by transparent, adjustable weights, each with a "why" | weighted score |
-| 3 | **RFQ Translator** | Buyer email → validated fields, each linked to its **exact source sentence**; missing info becomes ready-to-send questions; hidden prompt-injection is ignored | rule parser + optional Claude |
+| 3 | **RFQ Translator** | Buyer email → validated fields, each linked to its **exact source sentence**; missing info becomes ready-to-send questions; hidden prompt-injection is ignored | rule parser + optional LLM (Groq) |
 | 4 | **Buyer Intent Radar** | Buyer signals scored by product, quantity, capacity, certificate, price and terms fit, with per-factor bars | `engines/matching.py` |
 | 5 | **Feasibility** | Capacity, process stages, materials, certificates, lead time: pass/fail plus the cheapest fix | `engines/feasibility.py` |
 | 6 | **ReverseQuote** | Landed-cost waterfall, break-even, walk-away, anchor, minimum viable quantity, concession ladder | `engines/reversequote.py` (Decimal) |
@@ -35,6 +37,13 @@ One button runs the whole pipeline and streams each step live (Server-Sent Event
 
 Also included: an interactive **ReverseQuote** with sliders, a **Deal Simulator** with what-if sliders and re-simulated safer terms, the **Alliance Builder** (untick partners to re-optimise), the **Negotiation Dojo** (walk-away guardrail plus a deterministic scorecard), the **Export Passport** (signed, expiring, revocable share links, a server-side QR code and a public verify page), the **Certification ROI Planner** (CP-SAT, cross-checked against brute force), **voice intake** in Urdu/Roman Urdu with read-back confirmation, the **Documents Center**, and **Settings & Privacy** (export and delete my data).
 
+## Use it for your own factory
+
+- **Tell us about your factory** by voice (Urdu / Roman Urdu / English, with read-back), by photo (**Machine Eye**) or with a form. Every screen then uses your capacity, certificates and costs. The profile stays in your browser and is not stored on our server for guests.
+- **Paste, upload or photograph your own buyer inquiry.** PDFs, scans and screenshots are accepted; AI-read text must be checked before use. ReverseQuote, the simulator, documents and the Run then work on it.
+- If the inquiry is for a product you do not make, the answer is **NO-GO**, not a made-up price.
+- **Cluster Intelligence** gives chambers an anonymised view of certification gaps and demand (simulated data).
+
 ## Principles we built in
 
 - **Glass-Box AI.** Every number carries a provenance badge (Verified · Public source · You declared · AI suggested · Simulated). Tap any key figure to see its formula, inputs and source.
@@ -45,11 +54,11 @@ Also included: an interactive **ReverseQuote** with sliders, a **Deal Simulator*
 
 ## Run it locally
 
-Prerequisites: Python 3.11+ (3.12 tested), Node 20+ (22 tested).
+Prerequisites: Python 3.12, Node 20+ (22 tested).
 
 ```bash
 git clone https://github.com/ayna-khan/Export_Copilot.git && cd Export_Copilot
-cp .env.example .env                       # ANTHROPIC_API_KEY is optional
+cp .env.example .env                       # GROQ_API_KEY is optional (free: console.groq.com/keys)
 
 # API
 cd apps/api
@@ -68,15 +77,18 @@ Or run everything with Docker: `docker compose up --build`.
 **Tests**
 
 ```bash
-cd apps/api && pytest -q            # 45 tests: engines (incl. property-based), extraction, injection, auth/isolation
+cd apps/api && pytest -q            # 52 tests: engines (incl. property-based), extraction, injection, auth/isolation
 cd apps/web && npx playwright install chromium && npm test   # e2e demo path (API + web must be running)
 ```
 
-## Deploy
+## Deploy (one free Render service + Postgres, one URL)
 
-- **API → Render:** "New → Blueprint" on this repo uses `render.yaml` (FastAPI + free Postgres, secrets auto-generated). Set `CORS_ORIGINS` and `PUBLIC_BASE_URL` to the Vercel URL. `ANTHROPIC_API_KEY` is optional.
-- **Web → Vercel:** import the repo with root directory `apps/web` and set `VITE_API_URL=https://<your-render-api>`. `vercel.json` handles SPA routing and security headers.
-- Before the live demo, open `<api-url>/api/health` once to wake the free-tier instance.
+1. Create a free key at [console.groq.com/keys](https://console.groq.com/keys) (optional but recommended).
+2. In Render choose **New → Blueprint** and select this repository. `render.yaml` builds the root `Dockerfile` (web app + API on one origin) and creates the Postgres database; secrets are generated.
+3. Paste the key into `GROQ_API_KEY` when Render asks, then apply.
+4. Open `<url>/api/health` (should show `"llm": "enabled"`). Free instances sleep when idle, so open this once before a demo. Render's free Postgres expires after a limited period.
+
+Splitting the web app onto Vercel also works: root directory `apps/web`, `VITE_API_URL=<api url>`, and set `CORS_ORIGINS` and `PUBLIC_BASE_URL` on the API.
 
 ## Repository layout
 
@@ -84,7 +96,7 @@ cd apps/web && npx playwright install chromium && npm test   # e2e demo path (AP
 apps/api/            FastAPI backend
   engines/           pure, unit-tested engines: reversequote, feasibility, simulator, matching, alliance, cert_roi
   app/               routers (main.py), services (rfq, trust, compliance, discovery, pipeline, negotiation, voice),
-                     ai/llm.py (Claude wrapper), documents/, security/, db.py
+                     ai/llm.py (Groq wrapper), documents/, security/, db.py
   seeds/             versioned JSON datasets, every record with provenance
   tests/             engine, extraction, injection, auth/isolation tests
 apps/web/            React + TypeScript + Vite PWA (Tailwind, Recharts, Framer Motion)
@@ -100,12 +112,12 @@ DEPENDENCIES.md      every package, API, model, dataset and font, with licences
 | RFQ extraction with source spans, injection defence, Trust Shield | Buyer-intent records (signal types mirror real public sources; records are invented) |
 | Compliance rule base pointing to official sources (marked "Needs verification") | Market criterion scores (illustrate the method; to be replaced with ITC Trade Map / UN Comtrade figures) |
 | PDF/WhatsApp documents, auth, isolation, share links, audit log | Certification costs and durations (labelled SIMULATED ASSUMPTION) |
-| Claude extraction/rewording when `ANTHROPIC_API_KEY` is set | — |
+| LLM extraction/rewording, Machine Eye, scan reading and speech-to-text when `GROQ_API_KEY` is set | — |
 
-**Known limits and roadmap:** OCR for scanned PDFs (we currently ask the user to paste text), Machine Eye photo analysis, a real buyer-signal ingestion adapter, real partner onboarding, full Urdu RTL on every screen, and a cluster dashboard for chambers of commerce. Decision support only. This is not legal or customs advice.
+**Known limits and roadmap:** AI features were built against Groq's documented API and should be exercised with a real key; buyer matching uses lexical (word-overlap) similarity rather than embeddings; no real buyer-signal ingestion or partner onboarding yet; Urdu covers navigation, page summaries, read-backs and share summaries but not every label; database tables are created at start-up (no migration tool yet); no dark theme. Decision support only. This is not legal or customs advice.
 
 ## Originality & disclosure
 
-All application code was written during the hackathon window (Nov 16–28, 2026). Every external library, API, model, dataset and font is listed in [DEPENDENCIES.md](DEPENDENCIES.md). AI assistance (Claude) was used as a coding assistant during development.
+All application code was written during the hackathon window (Nov 16–28, 2026). Every external library, API, model, dataset and font is listed in [DEPENDENCIES.md](DEPENDENCIES.md). AI assistance (Claude Code) was used as a coding assistant during development.
 
 Licence: MIT.
