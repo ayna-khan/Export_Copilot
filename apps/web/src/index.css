@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --fs: 17px;
+  color-scheme: light;
+}
+html { font-size: var(--fs); }
+body { @apply bg-green-50 text-ink font-sans antialiased; }
+[dir='rtl'] body, .urdu { font-family: 'Noto Naskh Arabic', serif; line-height: 1.9; }
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+@layer components {
+  .card { @apply bg-white rounded-2xl shadow-soft border border-line/70; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 min-h-[48px] font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-gold/40 disabled:opacity-50; }
+  .btn-primary { @apply btn bg-green-900 text-white hover:bg-green-700; }
+  .btn-ghost { @apply btn bg-white text-green-900 border border-line hover:bg-green-100; }
+  .btn-gold { @apply btn bg-gold text-green-900 hover:brightness-105; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+  .label { @apply text-xs font-semibold uppercase tracking-wide text-ink-soft; }
+  .input { @apply w-full rounded-xl border border-line bg-white px-3 min-h-[44px] focus:outline-none focus:ring-4 focus:ring-green-500/20 focus:border-green-500; }
+  .h-section { @apply text-2xl md:text-3xl font-extrabold text-green-900 tracking-tight; }
+}
+
+/* Truck-art inspired border: restrained gold geometric motif */
+.craft-border {
+  background-image:
+    linear-gradient(45deg, transparent 42%, #C9A227 42%, #C9A227 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, #C9A227 42%, #C9A227 58%, transparent 58%);
+  background-size: 14px 14px;
+  background-repeat: repeat-x;
+  height: 7px;
+  opacity: .9;
+}
+.hatched {
+  background-image: repeating-linear-gradient(135deg, rgba(91,107,127,.14) 0 6px, rgba(91,107,127,.04) 6px 12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Highlight of RFQ source spans */
+mark.src { @apply bg-gold-soft rounded px-0.5 text-ink; box-shadow: inset 0 -2px 0 #C9A227; }
+mark.src.active { @apply bg-gold text-green-900; }
+mark.bad { @apply bg-red-100 text-danger line-through decoration-danger/60 rounded px-0.5; }

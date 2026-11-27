@@ -112,10 +112,27 @@ class RfqIn(BaseModel):
 
 @app.post("/api/rfq/parse", dependencies=[Depends(rate_limit(30, 60))])
 def rfq_parse(body: RfqIn) -> dict:
+    from engines import feasibility
+
     p = parse(body.text)
-    t = trust.assess(body.text, body.sender, p.fields["quantity"].normalized if "quantity" in p.fields else None,
-                     "material" in p.fields or "size" in p.fields)
-    return {"parse": p.model_dump(), "trust": t.model_dump()}
+    qty = p.fields["quantity"].normalized if "quantity" in p.fields else None
+    t = trust.assess(body.text, body.sender, qty, "material" in p.fields or "size" in p.fields)
+    cap = seeds.factory()["capability"]
+    dest = p.fields["destination"].value if "destination" in p.fields else None
+    feas = feasibility.check(
+        feasibility.FactoryCapability(monthly_capacity_units=cap["monthly_capacity_units"], committed_units_per_month=cap["committed_units_per_month"],
+                                      process_stages=cap["process_stages"], materials_available=cap["materials_available"],
+                                      certifications=[c["code"] for c in cap["certifications"]], lead_time_days_min=cap["lead_time_days_min"]),
+        feasibility.OrderRequirement(quantity=int(qty or 1000), days_until_deadline=p.days_until_deadline, required_stages=p.required_stages,
+                                     required_certifications=p.required_certifications,
+                                     transit_days=pipeline.TRANSIT_DAYS.get(compliance.market_code(dest), 28)))
+    qi = pipeline.quote_inputs(p)
+    q = reversequote.evaluate(qi)
+    extra_cost = None
+    return {"parse": p.model_dump(), "trust": t.model_dump(), "feasibility": feas.model_dump(),
+            "quote_preview": {"margin_pct": str(q.margin_pct), "verdict": q.verdict, "walk_away": str(q.walk_away_price),
+                              "break_even": str(q.break_even_price), "currency": q.currency, "target_assumed": "target_price" not in p.fields},
+            "extra_production_cost": extra_cost}
 
 
 ALLOWED_UPLOADS = {b"%PDF": "pdf"}
@@ -493,7 +510,18 @@ def create_share(body: ShareIn, db: Session = Depends(get_db)) -> dict:
     db.commit()
     audit(db, None, "share_created", share=sid, days=body.days_valid)
     sig = sign_share(sid, ts)
-    return {"id": sid, "expires_at": exp.isoformat(), "url": f"{settings().public_base_url}/verify/{sid}?e={ts}&s={sig}", "e": ts, "s": sig}
+    url = f"{settings().public_base_url}/verify/{sid}?e={ts}&s={sig}"
+    # QR generated locally (never sent to a third-party QR service)
+    import base64
+    import io
+
+    import qrcode
+    import qrcode.image.svg
+
+    buf = io.BytesIO()
+    qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=8).save(buf)
+    qr = "data:image/svg+xml;base64," + base64.b64encode(buf.getvalue()).decode()
+    return {"id": sid, "expires_at": exp.isoformat(), "url": url, "e": ts, "s": sig, "qr": qr}
 
 
 @app.get("/api/passport/verify/{sid}")

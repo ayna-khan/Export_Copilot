@@ -1,0 +1,10 @@
+{
+  "name": "Export Copilot",
+  "short_name": "ExportCopilot",
+  "description": "AI export intelligence for Pakistan's small manufacturers",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F3FAF5",
+  "theme_color": "#01411C",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
