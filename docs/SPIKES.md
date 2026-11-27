@@ -20,5 +20,8 @@ Run date: 2026-11-28, Windows 11, Python 3.12.10. Scripts are in `apps/api/spike
 - ⚠ **Nastaliq** (the preferred Urdu display style) needs a full OpenType shaping engine such as HarfBuzz. Use Naskh in PDFs. Nastaliq is only for web display headings, where the browser shapes it.
 - The Urdu line should still be reviewed by a native speaker.
 
+## Single-URL mode
+Set `WEB_DIST=<path to apps/web/dist>` and build the web app with `VITE_API_URL=""`. FastAPI then serves the SPA and the API on one origin, which suits a single host or tunnel. Verified locally: all 17 Playwright tests pass against it.
+
 ## Live URL
 Not yet. The build machine has no Vercel/Render credentials. The deploy skeleton is ready: `render.yaml` (API + Postgres, health check at `/api/health`) and `apps/web/vercel.json` (SPA + security headers). See README → Deploy.

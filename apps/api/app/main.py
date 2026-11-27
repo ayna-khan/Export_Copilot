@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import secrets
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -653,3 +654,21 @@ def revoke(sid: str, db: Session = Depends(get_db)) -> dict:
     db.commit()
     audit(db, None, "share_revoked", share=sid)
     return {"revoked": True}
+
+
+# ---------- Optional: serve the built web app from the same origin (single-URL deploys / tunnels) ----------
+_web_dist = os.getenv("WEB_DIST", "").strip()
+if _web_dist and os.path.isdir(_web_dist):
+    from fastapi.responses import FileResponse
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/assets", StaticFiles(directory=os.path.join(_web_dist, "assets")), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str) -> FileResponse:
+        if path.startswith("api/"):
+            raise HTTPException(404, "Not found.")
+        candidate = os.path.realpath(os.path.join(_web_dist, path))
+        if path and candidate.startswith(os.path.realpath(_web_dist)) and os.path.isfile(candidate):
+            return FileResponse(candidate)
+        return FileResponse(os.path.join(_web_dist, "index.html"))
