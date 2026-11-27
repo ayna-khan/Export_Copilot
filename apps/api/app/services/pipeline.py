@@ -187,7 +187,7 @@ def run(rfq_text: str, sender: str | None = None, profile: dict | None = None, t
         assumed = "target_price" not in p.fields
         out = {"inputs": qi.model_dump(mode="json"), "result": q.model_dump(mode="json"), "target_assumed": assumed}
         return out, (("No target price in the inquiry — using a USD 9.00 placeholder. " if assumed else "")
-                     + f"Target {q.currency} {q.evaluated_price} → margin {q.margin_pct*100:.1f}% ({q.verdict}). "
+                     + f"Target {q.currency} {q.evaluated_price} → margin {float(q.margin_pct)*100+1e-9:.1f}% ({q.verdict}). "
              f"Break-even {q.break_even_price}, walk-away {q.walk_away_price}, open at {q.anchor_price}.")
 
     def s_compliance():
@@ -215,8 +215,8 @@ def run(rfq_text: str, sender: str | None = None, profile: dict | None = None, t
         al = results.get("alliance")
         plan_note = ""
         if al and al.get("needed") and al["result"]["feasible"]:
-            # Simulate the alliance plan: partners share production so it fits inside the window (with a 15% buffer).
-            qi = qi.model_copy(update={"production_days": max(int(al["request"]["deadline_days"] * 0.85), 20)})
+            # Simulate the alliance plan: partners share production so it fits inside the window (with a 30% time buffer).
+            qi = qi.model_copy(update={"production_days": max(int(al["request"]["deadline_days"] * 0.7), 20)})
             plan_note = " (with the Factory Alliance plan)"
         d = deal_inputs(qi, p.days_until_deadline, missing)
         base = simulator.simulate(d)

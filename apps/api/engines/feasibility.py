@@ -89,7 +89,8 @@ def check(cap: FactoryCapability, req: OrderRequirement) -> FeasibilityResult:
                                     cheapest_fix="Ask the buyer for the required delivery date."))
 
     # Stage coverage
-    missing_stages = sorted(_norm(req.required_stages) - _norm(cap.process_stages))
+    have_stages = _norm(cap.process_stages)
+    missing_stages = sorted(s for s in req.required_stages if s.strip().lower() not in have_stages)
     if missing_stages:
         out.append(ConstraintResult(key="stages", label="Process capability", status=Status.FAIL,
                                     reason=f"Missing process stages: {', '.join(missing_stages)}.",
@@ -99,7 +100,8 @@ def check(cap: FactoryCapability, req: OrderRequirement) -> FeasibilityResult:
                                     reason="All required process stages are in-house."))
 
     # Materials
-    missing_mat = sorted(_norm(req.required_materials) - _norm(cap.materials_available))
+    have_mat = _norm(cap.materials_available)
+    missing_mat = sorted(m for m in req.required_materials if m.strip().lower() not in have_mat)
     if missing_mat:
         out.append(ConstraintResult(key="materials", label="Materials", status=Status.WARN,
                                     reason=f"Not currently stocked: {', '.join(missing_mat)}.",
@@ -108,7 +110,8 @@ def check(cap: FactoryCapability, req: OrderRequirement) -> FeasibilityResult:
         out.append(ConstraintResult(key="materials", label="Materials", status=Status.PASS, reason="Materials available."))
 
     # Certifications
-    missing_cert = sorted(_norm(req.required_certifications) - _norm(cap.certifications))
+    have_cert = _norm(cap.certifications)
+    missing_cert = sorted(c for c in req.required_certifications if c.strip().lower() not in have_cert)
     if missing_cert:
         out.append(ConstraintResult(key="certifications", label="Certifications", status=Status.FAIL,
                                     reason=f"Missing: {', '.join(missing_cert)}.",

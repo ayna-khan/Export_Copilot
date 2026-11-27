@@ -78,8 +78,8 @@ def hs_candidates(product_text: str, k: int = 3) -> list[HsCandidate]:
     codes = seeds.hs_codes()["codes"]
     scored = sorted(((lexical_similarity(product_text, c["keywords"] + " " + c["description"]), c) for c in codes),
                     key=lambda t: t[0], reverse=True)[:k]
-    total = sum(s for s, _ in scored) or 1.0
-    return [HsCandidate(code=c["code"], description=c["description"], confidence=round(s / total if s else 0, 2)) for s, c in scored]
+    # Confidence = raw text similarity (0-1), not normalised across candidates, so it never overstates certainty.
+    return [HsCandidate(code=c["code"], description=c["description"], confidence=round(min(s, 0.95), 2)) for s, c in scored]
 
 
 def analyse(product_family: str, product_text: str, market: str, factory_certs: list[dict], required_by_buyer: list[str] | None = None,

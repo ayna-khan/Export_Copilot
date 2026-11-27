@@ -11,8 +11,9 @@ export default function Simulator() {
   const [fxVol, setFxVol] = useState(10)
   const [defect, setDefect] = useState(3)
   const [delayMax, setDelayMax] = useState(25)
-  const [prodDays, setProdDays] = useState(67)
+  const [prodDays, setProdDays] = useState(55)
   const [seed, setSeed] = useState(42)
+  const [missingCert, setMissingCert] = useState(true)
   const [data, setData] = useState<{ result: SimResult; mitigations: Mitigation[]; inputs: any } | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -23,12 +24,12 @@ export default function Simulator() {
       // Beta(a, b) with mean = defect%: keep a=2, solve b
       const a = 2, b = Math.max(2, a / (defect / 100) - a)
       post<{ result: SimResult; mitigations: Mitigation[]; inputs: any }>('/api/simulate', {
-        rfq_id: 'rfq-nordfeld', price, advance_pct: advance / 100, production_days: prodDays, seed, runs: 5000,
+        rfq_id: 'rfq-nordfeld', price, advance_pct: advance / 100, production_days: prodDays, seed, runs: 5000, missing_certifications: missingCert,
         assumptions: { fx_annual_vol: fxVol / 100, defect_beta_a: a, defect_beta_b: b, prod_delay_max_days: delayMax },
       }).then((d) => { setData(d); setErr(null) }).catch((e) => setErr(e.message)).finally(() => setBusy(false))
     }, 300)
     return () => clearTimeout(t)
-  }, [price, advance, fxVol, defect, delayMax, prodDays, seed])
+  }, [price, advance, fxVol, defect, delayMax, prodDays, seed, missingCert])
 
   const s = data?.result
   return (
@@ -47,6 +48,10 @@ export default function Simulator() {
             <Slider label={`FX volatility: ${fxVol}% / year`} min={0} max={30} step={1} value={fxVol} onChange={setFxVol} />
             <Slider label={`Average defect rate: ${defect}%`} min={1} max={12} step={0.5} value={defect} onChange={setDefect} />
             <Slider label={`Worst production delay: ${delayMax} days`} min={5} max={60} step={1} value={delayMax} onChange={setDelayMax} />
+            <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-line p-3 text-sm">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-green-900" checked={missingCert} onChange={(e) => setMissingCert(e.target.checked)} />
+              <span><b>Required social audit (BSCI) still missing</b><br /><span className="text-ink-soft">Assumes a 15% chance the buyer rejects the shipment. Untick once you have the audit.</span></span>
+            </label>
             <div className="flex items-center justify-between rounded-xl bg-green-50 p-3 text-sm">
               <span>Random seed: <b className="tabular">{seed}</b> · 5,000 runs</span>
               <button className="btn-ghost min-h-[36px] px-3 py-1 text-sm" onClick={() => setSeed((x) => x + 1)}>New seed</button>

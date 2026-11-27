@@ -119,8 +119,9 @@ export function Logo({ size = 36 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <rect width="64" height="64" rx="14" fill="#01411C" />
-      <path d="M38 14a18 18 0 1 0 0 36a14.5 14.5 0 1 1 0-36z" fill="#fff" />
-      <path d="M44 22l1.9 4.6 5 .4-3.8 3.2 1.2 4.8L44 32.4 39.7 35l1.2-4.8-3.8-3.2 5-.4z" fill="#fff" />
+      <circle cx="29" cy="33" r="16" fill="#fff" />
+      <circle cx="35" cy="29.5" r="13.5" fill="#01411C" />
+      <path d="M45 19l1.9 4.6 5 .4-3.8 3.2 1.2 4.8L45 29.4 40.7 32l1.2-4.8-3.8-3.2 5-.4z" fill="#fff" />
     </svg>
   )
 }

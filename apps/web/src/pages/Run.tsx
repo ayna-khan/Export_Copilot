@@ -160,7 +160,7 @@ export default function Run() {
                   <div className="label text-gold-dark">Best realistic opportunity</div>
                   <div className="mt-1 flex flex-wrap items-center gap-3">
                     <h2 className="text-2xl font-extrabold text-green-900">{rfq?.title}</h2>
-                    <StatusPill status={pkg.decision} />
+                    <span data-testid="decision"><StatusPill status={pkg.decision} /></span>
                   </div>
                   {pkg.decision === 'NO-GO' && <p className="mt-2 flex items-center gap-2 font-semibold text-danger"><AlertOctagon size={18} />{pkg.reasons.join(' ')}</p>}
                   {pkg.decision !== 'NO-GO' && <p className="mt-2 text-ink">Great — this order looks workable. Here’s what to check first:</p>}

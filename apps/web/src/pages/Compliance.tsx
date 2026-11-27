@@ -37,7 +37,7 @@ export default function Compliance() {
             <Card title={<><Jargon term="HS code">HS code</Jargon> suggestions</>} badge="PUBLIC_SOURCE">
               <ol className="space-y-2">{res.hs_candidates.map((h, i) => (
                 <li key={h.code} className={`rounded-xl p-3 ${i === 0 ? 'bg-green-50 ring-1 ring-green-500/40' : 'bg-white border border-line'}`}>
-                  <div className="flex items-center justify-between"><b className="font-mono text-lg text-green-900">{h.code}</b><span className="chip bg-amber-100 text-amber-800">{Math.round(h.confidence * 100)}% match</span></div>
+                  <div className="flex items-center justify-between"><b className="font-mono text-lg text-green-900">{h.code}</b><span className="chip bg-amber-100 text-amber-800">text similarity {Math.round(h.confidence * 100)}%</span></div>
                   <p className="text-sm">{h.description}</p></li>))}</ol>
               <p className="mt-3 rounded-xl bg-gold-soft p-3 text-sm"><b>Verify:</b> {res.hs_candidates[0]?.note}</p>
             </Card>

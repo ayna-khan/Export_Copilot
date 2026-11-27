@@ -207,6 +207,7 @@ class SimIn(BaseModel):
     runs: int = Field(default=5000, ge=500, le=20000)
     assumptions: simulator.Assumptions | None = None
     staged_shipments: int = Field(default=1, ge=1, le=4)
+    missing_certifications: bool = True  # demo factory lacks the BSCI audit the buyer requires
 
 
 @app.post("/api/simulate", dependencies=[Depends(rate_limit(40, 60))])
@@ -215,10 +216,10 @@ def simulate(body: SimIn) -> dict:
     ov = {"advance_pct": Decimal(str(body.advance_pct)) if body.advance_pct is not None else None, "balance_terms": body.balance_terms,
           "production_days": body.production_days}
     qi = pipeline.quote_inputs(p, overrides=ov)
-    d = pipeline.deal_inputs(qi, p.days_until_deadline, False, body.price, body.seed, body.runs)
+    d = pipeline.deal_inputs(qi, p.days_until_deadline, body.missing_certifications, body.price, body.seed, body.runs)
     upd: dict[str, Any] = {"staged_shipments": body.staged_shipments}
     if body.assumptions:
-        upd["assumptions"] = body.assumptions
+        upd["assumptions"] = body.assumptions.model_copy(update={"missing_cert_rejection_prob": 0.15 if body.missing_certifications else 0.0})
     d = d.model_copy(update=upd)
     base = simulator.simulate(d)
     return {"inputs": d.model_dump(), "result": base.model_dump(), "mitigations": [m.model_dump() for m in simulator.mitigations(d, base)]}

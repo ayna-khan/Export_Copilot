@@ -20,7 +20,12 @@ export default function Rfq() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
-  useEffect(() => { get<{ rfqs: any[] }>('/api/demo').then((d) => { setDemo(d.rfqs); setText(d.rfqs[0].text); setSender(d.rfqs[0].sender) }).catch(() => {}) }, [])
+  useEffect(() => {
+    get<{ rfqs: any[] }>('/api/demo').then((d) => {
+      setDemo(d.rfqs); setText(d.rfqs[0].text); setSender(d.rfqs[0].sender)
+      post<Resp>('/api/rfq/parse', { text: d.rfqs[0].text, sender: d.rfqs[0].sender }).then(setRes).catch(() => {})
+    }).catch(() => setErr('The server is waking up — please try again in a few seconds.'))
+  }, [])
 
   async function analyse() {
     setBusy(true); setErr(null)

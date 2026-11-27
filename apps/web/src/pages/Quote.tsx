@@ -7,10 +7,12 @@ import type { QuoteResult, TraceStep } from '../lib/types'
 const INCOTERMS = ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'DAP']
 const TERMS = [['LC_AT_SIGHT', 'L/C at sight'], ['CAD', 'Against B/L copy (CAD)'], ['NET_30', '30 days after shipment'], ['NET_60', '60 days'], ['NET_90', '90 days']]
 
-function useDebounced<T>(v: T, ms = 250) {
-  const [d, setD] = useState(v)
-  useEffect(() => { const t = setTimeout(() => setD(v), ms); return () => clearTimeout(t) }, [v, ms])
-  return d
+/** Debounce on a serialised key so a fresh object each render doesn't retrigger (avoids request loops). */
+function useDebounced<T>(v: T, ms = 250): T {
+  const key = JSON.stringify(v)
+  const [d, setD] = useState(key)
+  useEffect(() => { const t = setTimeout(() => setD(key), ms); return () => clearTimeout(t) }, [key, ms])
+  return useMemo(() => JSON.parse(d) as T, [d])
 }
 
 export default function Quote() {

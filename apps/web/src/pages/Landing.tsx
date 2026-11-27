@@ -40,7 +40,7 @@ export default function Landing() {
             <div className="craft-border -mx-6 -mt-6 mb-5 rounded-t-3xl" />
             <div className="flex items-center gap-3"><Logo size={40} /><div><div className="label">Reverse Engineering Run</div><div className="font-bold text-green-900">Nordfeld Sports · 12,000 balls</div></div></div>
             <ul className="mt-4 space-y-2 text-sm">
-              {['RFQ understood — 17 fields, 2 questions', 'Margin at USD 8.90: 13.4% (workable)', 'Walk-away USD 8.36 · Open at USD 9.88', 'Capacity short → 3-workshop alliance', 'Decision: GO WITH CONDITIONS'].map((x, i) => (
+              {['RFQ understood — 17 fields, 2 questions', 'Margin at USD 8.90: 13.5% (workable)', 'Walk-away USD 8.36 · Open at USD 9.88', 'Capacity short → 3-workshop alliance', 'Decision: GO WITH CONDITIONS'].map((x, i) => (
                 <motion.li key={x} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.15 }} className="flex items-center gap-2 rounded-xl bg-green-50 px-3 py-2">
                   <span className="h-2 w-2 rounded-full bg-green-500" />{x}
                 </motion.li>
