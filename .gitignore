@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+*.egg-info/
+# Node
+node_modules/
+dist/
+.vite/
+# Env & secrets
+.env
+.env.*
+!.env.example
+# Data
+apps/api/data/
+apps/api/uploads/
+*.db
+*.sqlite
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+# Playwright
+test-results/
+playwright-report/
