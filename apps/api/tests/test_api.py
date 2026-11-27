@@ -1,5 +1,7 @@
 """API, extraction, prompt-injection and auth/isolation tests."""
 
+import base64
+import json
 import os
 import tempfile
 from datetime import date
@@ -7,6 +9,7 @@ from datetime import date
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp())
 os.environ["GROQ_API_KEY"] = ""  # tests run on the deterministic path
 
+import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import seeds  # noqa: E402
@@ -110,10 +113,74 @@ def test_share_links_signed_expiring_revocable():
     ok = client.get(f"/api/passport/verify/{s['id']}?e={s['e']}&s={s['s']}")
     assert ok.status_code == 200
     assert client.get(f"/api/passport/verify/{s['id']}?e={s['e']}&s=tampered").status_code == 404
-    client.post(f"/api/passport/revoke/{s['id']}")
+    # a link recipient (no revoke token) cannot revoke it
+    assert client.post(f"/api/passport/revoke/{s['id']}", json={"revoke_token": s["s"]}).status_code == 404
+    assert client.post(f"/api/passport/revoke/{s['id']}", json={"revoke_token": s["revoke_token"]}).status_code == 200
     assert client.get(f"/api/passport/verify/{s['id']}?e={s['e']}&s={s['s']}").status_code == 404
 
 
 def test_pdf_generated():
     r = client.post("/api/documents/quotation.pdf", json={})
     assert r.status_code == 200 and r.content[:4] == b"%PDF"
+
+
+MY_FACTORY = {
+    "name": "Hamza Surgical Co",
+    "workers": 12,
+    "product_family": "surgical instruments",
+    "product_description": "Stainless steel surgical scissors and forceps",
+    "monthly_capacity_units": 8000,
+    "process_stages": ["forging", "grinding", "polishing", "packing"],
+    "materials_available": ["stainless steel"],
+    "bom": [{"name": "Stainless steel blank", "qty_per_unit": "1", "unit_price_pkr": "250"}],
+    "labour": [{"name": "Grinding and polishing", "minutes_per_unit": "20", "wage_pkr_per_minute": "4"}],
+    "packaging_pkr_per_unit": "15",
+}
+
+
+def _profile_header(data=MY_FACTORY):
+    return {"X-Factory-Profile": base64.b64encode(json.dumps(data).encode()).decode()}
+
+
+def test_own_factory_profile_drives_results_and_never_leaks_between_requests():
+    mine = client.get("/api/demo", headers=_profile_header()).json()
+    assert mine["is_demo"] is False and mine["factory"]["factory"]["name"] == "Hamza Surgical Co"
+    demo = client.get("/api/demo").json()
+    assert demo["is_demo"] is True and demo["factory"]["factory"]["name"] != "Hamza Surgical Co"
+    a = client.post("/api/quote", json={}, headers=_profile_header()).json()["result"]["landed_cost_per_unit"]
+    b = client.post("/api/quote", json={}).json()["result"]["landed_cost_per_unit"]
+    assert a != b
+    run = client.post("/api/run", json={"text": seeds.rfq("rfq-nordfeld")["text"]}, headers=_profile_header()).json()
+    assert run["result"]["results"]["dna"]["profile"]["factory"]["name"] == "Hamza Surgical Co"
+
+
+def test_invalid_profile_header_rejected():
+    assert client.get("/api/demo", headers={"X-Factory-Profile": "not-base64!!"}).status_code == 422
+    bad = MY_FACTORY | {"monthly_capacity_units": -1}
+    assert client.get("/api/demo", headers=_profile_header(bad)).status_code == 422
+
+
+def test_streaming_run_for_own_inquiry():
+    r = client.post("/api/run/stream", json={"text": seeds.rfq("rfq-nordfeld")["text"]}, headers=_profile_header())
+    assert r.status_code == 200 and "event: result" in r.text and "Hamza Surgical Co" in r.text
+
+
+def test_uploads_are_type_sniffed_and_fail_safely_without_ai():
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 40
+    assert client.post("/api/vision/machine-eye", files=[("files", ("a.png", png, "image/png"))]).status_code == 503
+    assert client.post("/api/vision/machine-eye", files=[("files", ("a.png", b"MZ evil", "image/png"))]).status_code == 415
+    assert client.post("/api/voice/transcribe", files={"file": ("a.webm", b"not audio", "audio/webm")}).status_code == 415
+    assert client.post("/api/rfq/upload", files={"file": ("a.png", png, "image/png")}).status_code == 422
+
+
+def test_cluster_is_aggregate_and_rfq_has_extra_cost():
+    c = client.get("/api/cluster")
+    assert c.status_code == 200 and c.json()["certification_gaps"] and "Noor" not in c.text and "Nordfeld" not in c.text
+    assert c.headers["x-content-type-options"] == "nosniff"
+    r = client.post("/api/rfq/parse", json={"text": seeds.rfq("rfq-nordfeld")["text"]}).json()
+    assert r["extra_production_cost"]["total_pkr"] > 0
+
+
+def test_seed_without_provenance_is_rejected():
+    with pytest.raises(ValueError):
+        seeds.validate_provenance("x", {"rules": [{"id": "a"}]})

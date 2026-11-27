@@ -269,7 +269,7 @@ def run(
         dest = p.fields["destination"].value if "destination" in p.fields else None
         product_text = (p.fields["product"].value if "product" in p.fields else "") + " " + (p.product_family or "")
         r = compliance.analyse(
-            p.product_family or "footballs",
+            p.product_family or prof["capability"]["product_families"][0],
             product_text,
             dest or "DE",
             prof["capability"]["certifications"],

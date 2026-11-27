@@ -6,7 +6,7 @@ Rules enforced here:
   on validation failure we retry once with the error message (max 2 attempts).
 * Timeouts and graceful fallback: every caller must handle ``None`` and fall
   back to deterministic code. The LLM never computes numbers used in quotes.
-* Replay cache: successful responses are stored by request hash. A cached answer
+* Replay cache: successful responses are stored by request hash only while recording the demo (LLM_RECORD=1). A cached answer
   is only served when the live call is unavailable or fails, and ``last_source``
   then reports "replay" so the UI can label it "Replayed demo run".
 """
@@ -17,6 +17,7 @@ import base64
 import hashlib
 import json
 import logging
+import os
 from contextvars import ContextVar
 from typing import Any, TypeVar
 
@@ -79,6 +80,8 @@ def _replay_get(key: str) -> str | None:
 
 
 def _replay_put(key: str, content: str) -> None:
+    if os.getenv("LLM_RECORD") != "1":  # only record on purpose (demo data); never store users' documents
+        return
     path = DATA_DIR / "llm_cache.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}

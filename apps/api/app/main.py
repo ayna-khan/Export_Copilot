@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 import os
@@ -18,14 +19,15 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 from sse_starlette.sse import EventSourceResponse
-from starlette.concurrency import iterate_in_threadpool
+from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
+from app import profile as factory_profile
 from app import seeds
 from app.config import settings
 from app.db import AuditLog, FactoryProfile, SharePackage, User, audit, get_db, init_db
 from app.documents import generate
 from app.security.auth import current_user, hash_password, make_token, rate_limit, sign_share, verify_password, verify_share
-from app.services import compliance, discovery, negotiation, pipeline, trust
+from app.services import cluster, compliance, discovery, negotiation, pipeline, trust, vision
 from app.services.rfq import parse
 from engines import alliance, cert_roi, matching, reversequote, simulator
 
@@ -39,13 +41,33 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Export Copilot API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
+app.add_middleware(factory_profile.ProfileMiddleware, demo_loader=seeds.demo_factory)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings().cors_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Factory-Profile"],
 )
+
+CSP = (
+    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; "
+    "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+)
+
+
+@app.middleware("http")
+async def _security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["Permissions-Policy"] = "microphone=(self), camera=(self), geolocation=()"
+    if request.url.path.startswith("/api/"):
+        resp.headers.setdefault("Cache-Control", "no-store")
+    if not request.url.path.startswith(("/api/docs", "/api/openapi")):
+        resp.headers["Content-Security-Policy"] = CSP
+    return resp
 
 
 @app.exception_handler(Exception)
@@ -84,6 +106,7 @@ def demo() -> dict:
     f = seeds.factory()
     return {
         "factory": f,
+        "is_demo": factory_profile.active.get() is None,
         "rfqs": seeds.rfqs(),
         "partners_meta": seeds.load("partner_factories")["_meta"],
         "banner": "Demo data: the factory, buyers, partners and market scores are SIMULATED.",
@@ -170,7 +193,24 @@ def rfq_parse(body: RfqIn) -> dict:
     )
     qi = pipeline.quote_inputs(p)
     q = reversequote.evaluate(qi)
-    extra_cost = None
+    comp = compliance.analyse(
+        p.product_family or cap["product_families"][0],
+        p.fields["product"].value if "product" in p.fields else "",
+        dest or "DE",
+        cap["certifications"],
+        p.required_certifications,
+    )
+    costs = seeds.factory()["football_costs"]
+    items = [
+        {"label": "Tooling / setup for this order", "pkr": float(costs["tooling_setup_pkr_per_order"]), "provenance": "USER_DECLARED"},
+        {"label": "Pre-production samples", "pkr": float(costs["samples_pkr_per_order"]), "provenance": "USER_DECLARED"},
+    ]
+    items += [
+        {"label": f"Close gap: {i.requirement}", "pkr": float(i.est_cost_pkr), "provenance": "SIMULATED"}
+        for i in comp.items
+        if i.blocks_deal and i.est_cost_pkr
+    ]
+    extra_cost = {"items": items, "total_pkr": sum(i["pkr"] for i in items)}
     return {
         "parse": p.model_dump(),
         "trust": t.model_dump(),
@@ -187,14 +227,25 @@ def rfq_parse(body: RfqIn) -> dict:
     }
 
 
-ALLOWED_UPLOADS = {b"%PDF": "pdf"}
+async def _read_limited(file: UploadFile, max_bytes: int) -> bytes:
+    data = await file.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise HTTPException(413, f"File too large (max {max_bytes // (1024 * 1024)} MB).")
+    return data
+
+
+async def _ocr(images: list[tuple[bytes, str]]) -> dict:
+    text = await run_in_threadpool(vision.read_scan, images)
+    if not text:
+        raise HTTPException(422, "We could not read this image automatically. Please paste the text instead.")
+    return {"text": text[:20000], "ocr": True, "provenance": "AI_SUGGESTED — check the text before analysing"}
 
 
 @app.post("/api/rfq/upload", dependencies=[Depends(rate_limit(10, 60))])
 async def rfq_upload(file: UploadFile = File(...)) -> dict:
-    data = await file.read(settings().upload_max_mb * 1024 * 1024 + 1)
-    if len(data) > settings().upload_max_mb * 1024 * 1024:
-        raise HTTPException(413, f"File too large (max {settings().upload_max_mb} MB).")
+    data = await _read_limited(file, settings().upload_max_mb * 1024 * 1024)
+    if mime := vision.sniff_image(data):  # photo or screenshot of a message
+        return await _ocr([(data, mime)])
     if data[:4] == b"%PDF":  # type sniffing, not the filename
         import fitz  # PyMuPDF
 
@@ -203,18 +254,59 @@ async def rfq_upload(file: UploadFile = File(...)) -> dict:
                 if doc.page_count > 20:
                     raise HTTPException(413, "PDF has too many pages (max 20).")
                 text = "\n".join(page.get_text() for page in doc)
+                scans = []
+                if len(text.strip()) < 20:  # scanned: render the first pages for OCR
+                    scans = [(doc[i].get_pixmap(dpi=110).tobytes("png"), "image/png") for i in range(min(doc.page_count, 3))]
         except HTTPException:
             raise
         except Exception:  # noqa: BLE001 - any parser failure becomes a friendly 422
             raise HTTPException(422, "Could not read this PDF.") from None
-        if len(text.strip()) < 20:
-            raise HTTPException(422, "This PDF looks scanned (no text layer). Please paste the text — OCR is on the roadmap.")
+        if scans:
+            return await _ocr(scans)
     else:
         try:
             text = data.decode("utf-8")
         except UnicodeDecodeError:
-            raise HTTPException(415, "Please upload a PDF or a plain-text file.") from None
-    return {"text": text[:20000]}
+            raise HTTPException(415, "Please upload a PDF, photo or plain-text file.") from None
+    return {"text": text[:20000], "ocr": False}
+
+
+# ---------- Machine Eye & voice transcription ----------
+@app.post("/api/vision/machine-eye", dependencies=[Depends(rate_limit(8, 60))])
+async def machine_eye(files: list[UploadFile] = File(...)) -> dict:
+    if len(files) > 3:
+        raise HTTPException(413, "Please send up to 3 photos.")
+    images = []
+    for f in files:
+        data = await _read_limited(f, 4 * 1024 * 1024)
+        mime = vision.sniff_image(data)
+        if not mime:
+            raise HTTPException(415, "Please upload JPEG, PNG or WebP photos.")
+        images.append((data, mime))
+    res = await run_in_threadpool(vision.machine_eye, images)
+    if res is None:
+        raise HTTPException(503, "Photo analysis is not available right now. Please use the form instead.")
+    return {"result": res.model_dump(), "provenance": "AI_SUGGESTED — confirm or edit before saving"}
+
+
+@app.post("/api/voice/transcribe", dependencies=[Depends(rate_limit(10, 60))])
+async def voice_transcribe(file: UploadFile = File(...)) -> dict:
+    data = await _read_limited(file, settings().upload_max_mb * 1024 * 1024)
+    kind = vision.sniff_audio(data)
+    if not kind:
+        raise HTTPException(415, "Unsupported audio format.")
+    from app.ai import llm
+
+    text = await run_in_threadpool(llm.transcribe, data, *kind)
+    if not text:
+        raise HTTPException(503, "Voice transcription is not available right now. Please type instead.")
+    return {"transcript": text, "provenance": "AI_SUGGESTED — confirm before saving"}
+
+
+# ---------- Cluster intelligence ----------
+@app.get("/api/cluster", dependencies=[RL])
+def cluster_ep() -> dict:
+    return cluster.overview()
 
 
 # ---------- ReverseQuote ----------
@@ -381,22 +473,32 @@ def cert_roi_ep(body: RoiIn) -> dict:
 
 
 # ---------- Reverse Engineering Run ----------
-@app.get("/api/run/stream", dependencies=[Depends(rate_limit(20, 60))])
-async def run_stream(rfq_id: str = "rfq-nordfeld"):
-    r = seeds.rfq(rfq_id)
-    if r is None:
-        raise HTTPException(404, "Unknown demo RFQ.")
+def _stream(text: str, sender: str | None) -> EventSourceResponse:
+    prof = seeds.factory()  # capture now: the stream outlives the request context
 
     async def events():
-        async for ev in iterate_in_threadpool(pipeline.run(r["text"], r.get("sender"))):
+        async for ev in iterate_in_threadpool(pipeline.run(text, sender, profile=prof)):
             yield {"event": ev["type"], "data": json.dumps(ev, default=str)}
 
     return EventSourceResponse(events())
 
 
+@app.get("/api/run/stream", dependencies=[Depends(rate_limit(20, 60))])
+async def run_stream(rfq_id: str = "rfq-nordfeld"):
+    r = seeds.rfq(rfq_id)
+    if r is None:
+        raise HTTPException(404, "Unknown demo RFQ.")
+    return _stream(r["text"], r.get("sender"))
+
+
 class RunIn(BaseModel):
     text: str = Field(min_length=10, max_length=20000)
     sender: str | None = None
+
+
+@app.post("/api/run/stream", dependencies=[Depends(rate_limit(20, 60))])
+async def run_stream_custom(body: RunIn):
+    return _stream(body.text, body.sender)
 
 
 @app.post("/api/run", dependencies=[Depends(rate_limit(20, 60))])
@@ -606,11 +708,11 @@ def _passport_payload(include: list[str]) -> dict:
             {"name": c["name"], "status": c["status"], "expiry": c.get("expiry"), "evidence_sha256": c.get("sha256")}
             for c in cap["certifications"]
         ]
-    out["demo"] = True
+    out["demo"] = factory_profile.active.get() is None
     return out
 
 
-@app.post("/api/passport/share")
+@app.post("/api/passport/share", dependencies=[Depends(rate_limit(15, 60))])
 def create_share(body: ShareIn, db: Session = Depends(get_db)) -> dict:
     sid = secrets.token_urlsafe(10)
     exp = datetime.now(UTC) + timedelta(days=body.days_valid)
@@ -630,7 +732,15 @@ def create_share(body: ShareIn, db: Session = Depends(get_db)) -> dict:
     buf = io.BytesIO()
     qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=8).save(buf)
     qr = "data:image/svg+xml;base64," + base64.b64encode(buf.getvalue()).decode()
-    return {"id": sid, "expires_at": exp.isoformat(), "url": url, "e": ts, "s": sig, "qr": qr}
+    return {
+        "id": sid,
+        "expires_at": exp.isoformat(),
+        "url": url,
+        "e": ts,
+        "s": sig,
+        "qr": qr,
+        "revoke_token": sign_share(f"revoke:{sid}", 0),
+    }
 
 
 @app.get("/api/passport/verify/{sid}")
@@ -645,10 +755,14 @@ def verify(sid: str, e: int, s: str, db: Session = Depends(get_db)) -> dict:
     }
 
 
-@app.post("/api/passport/revoke/{sid}")
-def revoke(sid: str, db: Session = Depends(get_db)) -> dict:
+class RevokeIn(BaseModel):
+    revoke_token: str = Field(min_length=1, max_length=100)
+
+
+@app.post("/api/passport/revoke/{sid}", dependencies=[RL])
+def revoke(sid: str, body: RevokeIn, db: Session = Depends(get_db)) -> dict:
     sp = db.get(SharePackage, sid)
-    if not sp:
+    if not sp or not hmac.compare_digest(body.revoke_token.encode(), sign_share(f"revoke:{sid}", 0).encode()):
         raise HTTPException(404, "Not found.")
     sp.revoked = True
     db.commit()
