@@ -4,7 +4,7 @@
  Browser (React PWA)  ── sends X-Factory-Profile (own factory, never stored for guests)
    │  REST + Server-Sent Events (/api/run/stream)
    ▼
- FastAPI (Render, same origin serves the web app) ── app/main.py  routers, validation, rate limiting, friendly errors
+ FastAPI (one Vercel Python function; same origin as the static web app) ── app/main.py  routers, validation, rate limiting, friendly errors
    ├── app/services/        orchestration & domain services
    │     pipeline.py        Reverse Engineering Run (11 isolated stages, generator → SSE)
    │     rfq.py             RFQ translator: rule parser + optional LLM; source spans; injection guard

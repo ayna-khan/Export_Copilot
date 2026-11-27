@@ -7,7 +7,7 @@ Export Copilot is an AI-powered export intelligence and execution platform for s
 
 > A Sialkot workshop owner with 40 families depending on him holds a world-class football in his hands, and a German buyer's email he can't confidently answer. Pakistan's makers don't lack talent. They lack access to intelligence.
 
-- **Live demo:** _add the deployed URL here_ · health check: `<url>/api/health`
+- **Live demo:** https://export-copilot.vercel.app · health check: https://export-copilot.vercel.app/api/health
 - **Walkthrough video (≤ 2 min):** _add link_
 - **Slide deck:** [docs/Export_Copilot_Deck.pdf](docs/Export_Copilot_Deck.pdf)
 - **Team:** Ayna and Adan
@@ -81,14 +81,13 @@ cd apps/api && pytest -q            # 52 tests: engines (incl. property-based), 
 cd apps/web && npx playwright install chromium && npm test   # e2e demo path (API + web must be running)
 ```
 
-## Deploy (one free Render service + Postgres, one URL)
+## Deploy (Vercel, free Hobby plan)
 
-1. Create a free key at [console.groq.com/keys](https://console.groq.com/keys) (optional but recommended).
-2. In Render choose **New → Blueprint** and select this repository. `render.yaml` builds the root `Dockerfile` (web app + API on one origin) and creates the Postgres database; secrets are generated.
-3. Paste the key into `GROQ_API_KEY` when Render asks, then apply.
-4. Open `<url>/api/health` (should show `"llm": "enabled"`). Free instances sleep when idle, so open this once before a demo. Render's free Postgres expires after a limited period.
+1. In Vercel, import this repository with root directory `./` and the **Other** preset. `vercel.json` builds the web app and serves the API from one Python function (`api/index.py`).
+2. Optional: add the environment variable `GROQ_API_KEY` (free key from [console.groq.com/keys](https://console.groq.com/keys)), then redeploy.
+3. Optional but recommended: add a Postgres database (for example Neon, from the project's Storage tab) so `DATABASE_URL` is set, then redeploy. Without it, accounts, share links and practice sessions use temporary storage and can be lost at any time.
 
-Splitting the web app onto Vercel also works: root directory `apps/web`, `VITE_API_URL=<api url>`, and set `CORS_ORIGINS` and `PUBLIC_BASE_URL` on the API.
+Every push to `main` redeploys. Request bodies are limited to 4.5 MB on Vercel, so keep uploads small. A Docker setup (`Dockerfile`, `render.yaml`) is included as an alternative host.
 
 ## Repository layout
 
