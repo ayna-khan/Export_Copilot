@@ -99,7 +99,7 @@ def quotation_pdf(factory: dict, rfq_fields: dict[str, Any], quote: dict, price:
                    ["Samples", "Pre-production samples within 15 days of artwork approval"]], [40 * mm, 140 * mm]),
            Paragraph("Internal pricing basis (not for the buyer)", st["h2"]),
            Paragraph("Remove this section before sending. It shows how the price was built so you can defend it.", st["small"]),
-           _table([["Measure", f"{cur}/unit"], ["Landed cost at offer", quote["landed_cost_per_unit"]],
+           _table([["Measure", f"{cur}/unit"], ["Landed cost (at buyer target)", quote["landed_cost_per_unit"]],
                    ["Break-even price", quote["break_even_price"]], ["Walk-away price", quote["walk_away_price"]],
                    ["Anchor (opening) price", quote["anchor_price"]],
                    ["Margin at offer", f"{float(quote['margin_pct']) * 100:.1f}% (at target price)"]], [90 * mm, 90 * mm])]
