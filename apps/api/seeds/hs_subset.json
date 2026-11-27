@@ -1,0 +1,21 @@
+{
+  "_meta": {
+    "version": "2026-11-28.1",
+    "provenance": {"kind": "PUBLIC_SOURCE", "source_title": "WCO Harmonized System nomenclature (2022 edition) — 6-digit headings, descriptions paraphrased", "source_url": "https://www.wcoomd.org/en/topics/nomenclature/overview/what-is-the-harmonized-system.aspx", "notes": "Small curated subset for product families in the demo. Suggestions are for verification only — national tariff lines (8+ digits) and final classification must be confirmed with a customs broker or Pakistan Customs."}
+  },
+  "codes": [
+    {"code": "9506.62", "description": "Balls (other than golf and table-tennis balls), inflatable — e.g. footballs, volleyballs, basketballs", "keywords": "football soccer ball inflatable volleyball handball futsal match training ball"},
+    {"code": "9506.69", "description": "Balls (other than golf and table-tennis balls), other than inflatable — e.g. cricket balls, hockey balls", "keywords": "cricket ball hockey ball solid ball baseball"},
+    {"code": "9506.99", "description": "Articles and equipment for general physical exercise, gymnastics, athletics or outdoor games, n.e.s.", "keywords": "sports equipment shin guards goal nets cricket pads"},
+    {"code": "9506.51", "description": "Lawn-tennis rackets, whether or not strung", "keywords": "tennis racket"},
+    {"code": "4203.21", "description": "Gloves, mittens and mitts of leather or composition leather, specially designed for use in sports", "keywords": "goalkeeper gloves leather sports gloves batting gloves boxing gloves"},
+    {"code": "4203.29", "description": "Other gloves, mittens and mitts of leather or composition leather", "keywords": "leather gloves work gloves fashion gloves"},
+    {"code": "4203.10", "description": "Articles of apparel of leather or composition leather", "keywords": "leather jacket leather apparel garments"},
+    {"code": "6116.10", "description": "Gloves, mittens and mitts, knitted or crocheted, impregnated, coated or covered with plastics or rubber", "keywords": "knitted gloves coated gloves latex goalkeeper glove knitted backhand"},
+    {"code": "9018.90", "description": "Instruments and appliances used in medical, surgical or veterinary sciences, other (n.e.s. in 9018)", "keywords": "surgical instruments scissors forceps scalpels retractors clamps stainless steel"},
+    {"code": "9018.49", "description": "Instruments and appliances used in dental sciences, other than drill engines", "keywords": "dental instruments probes elevators dental pliers"},
+    {"code": "9018.32", "description": "Tubular metal needles and needles for sutures", "keywords": "suture needles hypodermic needles"},
+    {"code": "8214.20", "description": "Manicure or pedicure sets and instruments (including nail files)", "keywords": "manicure pedicure instruments beauty instruments nail cutters cuticle scissors"},
+    {"code": "4202.91", "description": "Cases, bags and containers with outer surface of leather or composition leather, other", "keywords": "leather bags sports bags cases"}
+  ]
+}

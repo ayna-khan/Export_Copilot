@@ -1,0 +1,13 @@
+{
+  "_meta": {
+    "version": "2026-11-28.1",
+    "provenance": {"kind": "SIMULATED", "notes": "Costs and durations are SIMULATED ASSUMPTIONS for the demo. Get quotes from accredited bodies before deciding."}
+  },
+  "candidates": [
+    {"code": "ISO9001", "name": "ISO 9001 certificate (upgrade from self-declared)", "cost_pkr": 600000, "months": 4},
+    {"code": "BSCI", "name": "amfori BSCI social audit", "cost_pkr": 450000, "months": 2},
+    {"code": "FIFA_QUALITY", "name": "FIFA Quality Programme licence", "cost_pkr": 900000, "months": 4},
+    {"code": "ISO13485", "name": "ISO 13485 (medical devices QMS)", "cost_pkr": 1200000, "months": 6},
+    {"code": "CE_MDR", "name": "EU MDR conformity for reusable instruments", "cost_pkr": 2500000, "months": 12}
+  ]
+}

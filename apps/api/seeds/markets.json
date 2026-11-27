@@ -1,0 +1,53 @@
+{
+  "_meta": {
+    "version": "2026-11-28.1",
+    "provenance": {"kind": "SIMULATED", "notes": "Criterion scores (0-1) are a DEMO index chosen by the team to illustrate the ranking method; they are not trade statistics. Trade-preference notes are general public information marked 'verify'. Replace scores with ITC Trade Map / UN Comtrade figures (with dates) before real use."},
+    "criteria": {
+      "demand": "Demand signal for the product family (demo index; to be replaced by import statistics)",
+      "access": "Tariff / preferential access for Pakistani goods",
+      "competition": "Competitive headroom (1 = less crowded)",
+      "compliance": "Compliance ease (1 = lighter burden)",
+      "logistics": "Logistics ease from Karachi",
+      "fit": "Fit with this factory's capabilities and buyer signals"
+    },
+    "default_weights": {"demand": 0.25, "access": 0.2, "competition": 0.15, "compliance": 0.15, "logistics": 0.1, "fit": 0.15}
+  },
+  "markets": [
+    {"code": "DE", "name": "Germany", "flag": "🇩🇪", "scores": {"demand": 0.9, "access": 0.85, "competition": 0.4, "compliance": 0.55, "logistics": 0.7, "fit": 0.9},
+     "access_note": "Pakistan is an EU GSP+ beneficiary — many goods enter at reduced or zero duty with proof of preferential origin (REX). Verify for your HS code.",
+     "access_source": {"kind": "PUBLIC_SOURCE", "source_title": "European Commission — Generalised Scheme of Preferences", "source_url": "https://trade.ec.europa.eu/access-to-markets/en/content/generalised-scheme-preferences-plus-gsp", "notes": "General scheme information; confirm product-specific duty in Access2Markets."}},
+    {"code": "GB", "name": "United Kingdom", "flag": "🇬🇧", "scores": {"demand": 0.8, "access": 0.8, "competition": 0.45, "compliance": 0.6, "logistics": 0.7, "fit": 0.75},
+     "access_note": "The UK Developing Countries Trading Scheme (DCTS) offers preferential tariffs to eligible countries including Pakistan. Verify for your commodity code.",
+     "access_source": {"kind": "PUBLIC_SOURCE", "source_title": "GOV.UK — Trading with developing nations", "source_url": "https://www.gov.uk/government/collections/trading-with-developing-nations", "notes": "Confirm the tier and rate for your commodity code."}},
+    {"code": "NL", "name": "Netherlands", "flag": "🇳🇱", "scores": {"demand": 0.6, "access": 0.85, "competition": 0.55, "compliance": 0.55, "logistics": 0.75, "fit": 0.7},
+     "access_note": "EU member — same GSP+ preferences as Germany. Rotterdam is a major entry port.",
+     "access_source": {"kind": "PUBLIC_SOURCE", "source_title": "European Commission — Access2Markets", "source_url": "https://trade.ec.europa.eu/access-to-markets/en/home"}},
+    {"code": "FR", "name": "France", "flag": "🇫🇷", "scores": {"demand": 0.7, "access": 0.85, "competition": 0.45, "compliance": 0.55, "logistics": 0.65, "fit": 0.6},
+     "access_note": "EU member — GSP+ preferences apply with proof of origin.",
+     "access_source": {"kind": "PUBLIC_SOURCE", "source_title": "European Commission — Access2Markets", "source_url": "https://trade.ec.europa.eu/access-to-markets/en/home"}},
+    {"code": "SE", "name": "Sweden", "flag": "🇸🇪", "scores": {"demand": 0.5, "access": 0.85, "competition": 0.6, "compliance": 0.5, "logistics": 0.55, "fit": 0.65},
+     "access_note": "EU member — GSP+ preferences apply with proof of origin.",
+     "access_source": {"kind": "PUBLIC_SOURCE", "source_title": "European Commission — Access2Markets", "source_url": "https://trade.ec.europa.eu/access-to-markets/en/home"}},
+    {"code": "US", "name": "United States", "flag": "🇺🇸", "scores": {"demand": 0.95, "access": 0.45, "competition": 0.3, "compliance": 0.55, "logistics": 0.5, "fit": 0.55},
+     "access_note": "The US GSP programme lapsed at the end of 2020, so standard (MFN) duties apply unless renewed. Check current tariff measures for your HTS code.",
+     "access_source": {"kind": "PUBLIC_SOURCE", "source_title": "Office of the US Trade Representative — GSP", "source_url": "https://ustr.gov/issue-areas/trade-development/preference-programs/generalized-system-preference-gsp", "notes": "Tariff policy changes often — verify before quoting DDP."}},
+    {"code": "AE", "name": "United Arab Emirates", "flag": "🇦🇪", "scores": {"demand": 0.55, "access": 0.6, "competition": 0.5, "compliance": 0.8, "logistics": 0.9, "fit": 0.5},
+     "access_note": "Short sea route from Karachi; also a re-export hub. Verify current customs duty for your HS code.",
+     "access_source": {"kind": "SIMULATED", "notes": "Team summary — verify with UAE customs."}},
+    {"code": "SA", "name": "Saudi Arabia", "flag": "🇸🇦", "scores": {"demand": 0.6, "access": 0.55, "competition": 0.55, "compliance": 0.6, "logistics": 0.8, "fit": 0.45},
+     "access_note": "Conformity requirements apply to many consumer products (e.g. SABER registration). Verify for your product.",
+     "access_source": {"kind": "SIMULATED", "notes": "Team summary — verify with SASO/SABER."}},
+    {"code": "AU", "name": "Australia", "flag": "🇦🇺", "scores": {"demand": 0.55, "access": 0.6, "competition": 0.55, "compliance": 0.65, "logistics": 0.4, "fit": 0.5},
+     "access_note": "Check Australian Border Force tariff classification and any developing-country preference for your product.",
+     "access_source": {"kind": "SIMULATED", "notes": "Team summary — verify."}},
+    {"code": "JP", "name": "Japan", "flag": "🇯🇵", "scores": {"demand": 0.5, "access": 0.6, "competition": 0.6, "compliance": 0.45, "logistics": 0.4, "fit": 0.45},
+     "access_note": "Japan operates a GSP scheme; buyers usually require strict quality documentation. Verify eligibility for your product.",
+     "access_source": {"kind": "SIMULATED", "notes": "Team summary — verify with Japan Customs."}},
+    {"code": "PL", "name": "Poland", "flag": "🇵🇱", "scores": {"demand": 0.5, "access": 0.85, "competition": 0.5, "compliance": 0.55, "logistics": 0.55, "fit": 0.45},
+     "access_note": "EU member — GSP+ preferences apply with proof of origin.",
+     "access_source": {"kind": "PUBLIC_SOURCE", "source_title": "European Commission — Access2Markets", "source_url": "https://trade.ec.europa.eu/access-to-markets/en/home"}},
+    {"code": "ES", "name": "Spain", "flag": "🇪🇸", "scores": {"demand": 0.6, "access": 0.85, "competition": 0.45, "compliance": 0.55, "logistics": 0.6, "fit": 0.5},
+     "access_note": "EU member — GSP+ preferences apply with proof of origin.",
+     "access_source": {"kind": "PUBLIC_SOURCE", "source_title": "European Commission — Access2Markets", "source_url": "https://trade.ec.europa.eu/access-to-markets/en/home"}}
+  ]
+}

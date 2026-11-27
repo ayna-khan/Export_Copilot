@@ -1,0 +1,28 @@
+{
+  "_meta": {
+    "version": "2026-11-28.1",
+    "provenance": {"kind": "SIMULATED", "notes": "Simulated partner workshop profiles for the Factory Alliance demo. Real onboarding is on the roadmap."}
+  },
+  "partners": [
+    {"id": "demo-noor-sports", "name": "Noor Sports Works (you)", "city": "Sialkot",
+     "stage_capacity": {"panel cutting": 9000, "screen printing": 6000, "hand stitching": 3500, "inflation testing": 8000, "packing": 9000},
+     "stage_cost_usd": {"panel cutting": 0.42, "screen printing": 0.30, "hand stitching": 2.10, "inflation testing": 0.12, "packing": 0.20},
+     "moq": 1000, "lead_time_days": 35, "certifications": ["ISO9001"]},
+    {"id": "sim-ugoki", "name": "Ugoki Road Stitching Unit (simulated)", "city": "Sialkot",
+     "stage_capacity": {"hand stitching": 4000, "packing": 4000},
+     "stage_cost_usd": {"hand stitching": 2.20, "packing": 0.22},
+     "moq": 1500, "lead_time_days": 30, "certifications": ["BSCI"]},
+    {"id": "sim-sambrial", "name": "Sambrial Ball Makers (simulated)", "city": "Sambrial",
+     "stage_capacity": {"panel cutting": 6000, "hand stitching": 3000, "inflation testing": 5000},
+     "stage_cost_usd": {"panel cutting": 0.40, "hand stitching": 2.05, "inflation testing": 0.11},
+     "moq": 2000, "lead_time_days": 40, "certifications": []},
+    {"id": "sim-daska", "name": "Daska Print & Pack (simulated)", "city": "Daska",
+     "stage_capacity": {"screen printing": 12000, "packing": 15000},
+     "stage_cost_usd": {"screen printing": 0.26, "packing": 0.17},
+     "moq": 3000, "lead_time_days": 20, "certifications": ["ISO9001"]},
+    {"id": "sim-pasrur", "name": "Pasrur Women's Stitching Cooperative (simulated)", "city": "Pasrur",
+     "stage_capacity": {"hand stitching": 2500},
+     "stage_cost_usd": {"hand stitching": 2.15},
+     "moq": 500, "lead_time_days": 30, "certifications": ["BSCI"]}
+  ]
+}

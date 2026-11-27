@@ -1,0 +1,62 @@
+{
+  "_meta": {
+    "version": "2026-11-28.1",
+    "provenance": {"kind": "SIMULATED", "notes": "Fictional demo factory for the Sialkot scenario. Costs are realistic-looking placeholders, not market data. Any resemblance to a real business is unintended."}
+  },
+  "factory": {
+    "id": "demo-noor-sports",
+    "name": "Noor Sports Works (demo)",
+    "owner": "Tariq (demo persona)",
+    "city": "Sialkot",
+    "country": "Pakistan",
+    "workers": 40,
+    "years_exporting": 0,
+    "contact_language": ["ur", "en"]
+  },
+  "capability": {
+    "product_families": ["footballs", "training balls"],
+    "product_description": "Hand-stitched PU match and training footballs, size 3-5, custom logo printing, latex and butyl bladders",
+    "monthly_capacity_units": 4500,
+    "committed_units_per_month": 1000,
+    "process_stages": ["panel cutting", "screen printing", "hand stitching", "bladder insertion", "inflation testing", "packing"],
+    "machinery": [
+      {"name": "Hydraulic panel-cutting press", "count": 2, "provenance": {"kind": "USER_DECLARED"}},
+      {"name": "Screen-printing table (2-colour)", "count": 3, "provenance": {"kind": "USER_DECLARED"}},
+      {"name": "Air compressor + pressure gauge station", "count": 1, "provenance": {"kind": "USER_DECLARED"}},
+      {"name": "Lamination roller", "count": 1, "provenance": {"kind": "USER_DECLARED"}}
+    ],
+    "materials_available": ["PU synthetic leather", "PVC", "latex bladder", "butyl bladder", "polyester-cotton lining", "polyester thread"],
+    "certifications": [
+      {"code": "ISO9001", "name": "ISO 9001 quality management", "status": "SELF_DECLARED", "expiry": null, "provenance": {"kind": "USER_DECLARED", "notes": "Certificate not yet uploaded"}}
+    ],
+    "lead_time_days_min": 35,
+    "skills": {"hand stitching": 0.95, "printing": 0.7, "quality testing": 0.6, "thermal bonding": 0.1, "leather cutting": 0.65, "export paperwork": 0.25}
+  },
+  "football_costs": {
+    "provenance": {"kind": "USER_DECLARED", "notes": "Declared by the demo factory owner (SIMULATED persona). Edit freely."},
+    "bom": [
+      {"name": "PU synthetic leather (sq ft)", "qty_per_unit": "1.6", "unit": "sq ft", "unit_price_pkr": "260"},
+      {"name": "Polyester-cotton lining (4 layers)", "qty_per_unit": "1", "unit": "set", "unit_price_pkr": "180"},
+      {"name": "Latex bladder", "qty_per_unit": "1", "unit": "pcs", "unit_price_pkr": "450"},
+      {"name": "Polyester thread", "qty_per_unit": "1", "unit": "set", "unit_price_pkr": "45"},
+      {"name": "Printing ink", "qty_per_unit": "1", "unit": "set", "unit_price_pkr": "30"}
+    ],
+    "waste_pct": "0.06",
+    "labour": [
+      {"name": "Panel cutting", "minutes_per_unit": "4", "wage_pkr_per_minute": "4"},
+      {"name": "Screen printing", "minutes_per_unit": "6", "wage_pkr_per_minute": "4"},
+      {"name": "Hand stitching (piece rate)", "minutes_per_unit": "150", "wage_pkr_per_minute": "3.2"},
+      {"name": "Testing & packing", "minutes_per_unit": "8", "wage_pkr_per_minute": "4"}
+    ],
+    "overhead_pct_of_direct": "0.12",
+    "packaging_pkr_per_unit": "45",
+    "inland_freight_pkr_per_shipment": "85000",
+    "export_docs_pkr_per_shipment": "60000",
+    "main_freight_per_unit": "0.32",
+    "tooling_setup_pkr_per_order": "60000",
+    "samples_pkr_per_order": "25000",
+    "annual_finance_rate": "0.18",
+    "fx_pkr_per_usd": "280",
+    "fx_source": "User-entered demo rate (confirm with your bank)"
+  }
+}
