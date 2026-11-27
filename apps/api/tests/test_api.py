@@ -5,7 +5,7 @@ import tempfile
 from datetime import date
 
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp())
-os.environ["ANTHROPIC_API_KEY"] = ""  # tests run on the deterministic path
+os.environ["GROQ_API_KEY"] = ""  # tests run on the deterministic path
 
 from fastapi.testclient import TestClient  # noqa: E402
 

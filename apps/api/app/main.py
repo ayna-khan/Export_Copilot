@@ -508,7 +508,7 @@ def voice_intake(body: VoiceIn) -> dict:
         + llm.wrap_untrusted(body.transcript),
     )
     if res is not None:
-        return {"extracted": res.model_dump(), "extractor": "claude", "provenance": "AI_SUGGESTED — confirm before saving"}
+        return {"extracted": res.model_dump(), "extractor": "ai", "provenance": "AI_SUGGESTED — confirm before saving"}
     return {"extracted": rule_intake(body.transcript), "extractor": "rules", "provenance": "AI_SUGGESTED — confirm before saving"}
 
 

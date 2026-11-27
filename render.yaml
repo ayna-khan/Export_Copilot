@@ -21,10 +21,10 @@ services:
         sync: false   # e.g. https://export-copilot.vercel.app
       - key: PUBLIC_BASE_URL
         sync: false   # same as the Vercel URL, used in share links
-      - key: ANTHROPIC_API_KEY
-        sync: false   # optional; the app works without it
+      - key: GROQ_API_KEY
+        sync: false   # free key from console.groq.com; the app also works without it
       - key: LLM_MODEL
-        value: claude-opus-5-5
+        value: openai/gpt-oss-120b
 databases:
   - name: export-copilot-db
     plan: free

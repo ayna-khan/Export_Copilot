@@ -4,7 +4,7 @@ Turns an unstructured buyer inquiry into validated fields, each with the exact
 source span it came from. Two extractors:
 
 1. Rule-based parser (always available, deterministic, tested).
-2. Claude structured extraction (optional) — results are only accepted when
+2. LLM structured extraction (optional) — results are only accepted when
    the quoted source text really exists in the document and does not overlap a
    detected prompt-injection span. Numbers are re-parsed by code from the
    quoted span; the model's own number is never trusted directly.
@@ -333,7 +333,7 @@ def llm_extract(text: str, rules: dict[str, ExtractedField], bad: list[Suspiciou
                 value=lf.value,
                 span=span,
                 confidence=0.7,
-                extractor="claude",
+                extractor="llm",
                 normalized=int(n) if key == "quantity" and n else n,
             )
             continue
@@ -346,7 +346,7 @@ def llm_extract(text: str, rules: dict[str, ExtractedField], bad: list[Suspiciou
             value=lf.value,
             span=span,
             confidence=0.75,
-            extractor="claude",
+            extractor="llm",
             normalized=prev.normalized if prev else None,
         )
     return out
@@ -383,9 +383,11 @@ def parse(text: str, today: date | None = None, use_llm: bool = True) -> RfqPars
     if use_llm:
         enriched = llm_extract(text, fields, bad)
         if enriched is not None:
-            fields, used = enriched, "rules+claude"
+            fields, used = enriched, "rules+llm"
+            if llm.last_source.get() == "replay":
+                notes.append("Replayed demo run: a recorded AI response was used because the live AI was unavailable.")
         else:
-            notes.append("Claude extraction unavailable — used the deterministic parser.")
+            notes.append("AI extraction unavailable — used the deterministic parser.")
     if bad:
         notes.append(f"{len(bad)} instruction-like passage(s) found in the document were ignored and not used for any field.")
 

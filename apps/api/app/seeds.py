@@ -1,4 +1,4 @@
-"""Load versioned seed datasets (each carries provenance metadata)."""
+"""Load versioned seed datasets. Every dataset must carry provenance or it is rejected."""
 
 from __future__ import annotations
 
@@ -7,16 +7,44 @@ from functools import lru_cache
 from typing import Any
 
 from app.config import SEEDS_DIR
+from app.profile import active
+
+PROVENANCE_KINDS = {"VERIFIED_DOCUMENT", "PUBLIC_SOURCE", "USER_DECLARED", "AI_SUGGESTED", "SIMULATED"}
+
+
+def _has_provenance(node: Any) -> bool:
+    if not isinstance(node, dict):
+        return False
+    prov = node.get("provenance")
+    if isinstance(prov, dict):
+        prov = prov.get("kind")
+    return prov in PROVENANCE_KINDS or bool(node.get("source_url")) or _has_provenance(node.get("access_source"))
+
+
+def validate_provenance(name: str, data: dict[str, Any]) -> None:
+    """Require dataset-level provenance in ``_meta``, or provenance/source on every record."""
+    if _has_provenance(data.get("_meta")):
+        return
+    records = [r for k, v in data.items() if k != "_meta" and isinstance(v, list) for r in v]
+    if not records or not all(_has_provenance(r) for r in records):
+        raise ValueError(f"Seed '{name}' rejected: records without provenance.")
 
 
 @lru_cache
 def load(name: str) -> dict[str, Any]:
     with open(SEEDS_DIR / f"{name}.json", encoding="utf-8") as f:
-        return json.load(f)
+        data = json.load(f)
+    validate_provenance(name, data)
+    return data
+
+
+def demo_factory() -> dict[str, Any]:
+    return load("demo_factory")
 
 
 def factory() -> dict[str, Any]:
-    return load("demo_factory")
+    """The maker's own profile for this request, else the SIMULATED demo factory."""
+    return active.get() or demo_factory()
 
 
 def rfqs() -> list[dict[str, Any]]:

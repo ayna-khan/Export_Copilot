@@ -407,5 +407,5 @@ def run(
         "type": "result",
         "results": results,
         "elapsed_seconds": round(time.perf_counter() - t_start, 2),
-        "llm_used": bool(ctx.get("rfq") and "claude" in ctx["rfq"].extractor_used),
+        "llm_used": bool(ctx.get("rfq") and "llm" in ctx["rfq"].extractor_used),
     }

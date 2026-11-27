@@ -2,6 +2,7 @@
   "_meta": {
     "version": "2026-11-28.1",
     "stale_after_days": 180,
+    "provenance": {"kind": "AI_SUGGESTED", "notes": "Team-curated rule base. Suggested for verification; see each rule for its source."},
     "provenance_note": "Curated by the team from official sources. source_url points to the official text or authority page. Rules with last_verified = null have NOT yet been re-checked line by line against the source and are shown as 'Needs verification'. This is decision support, not legal or customs advice."
   },
   "rules": [
