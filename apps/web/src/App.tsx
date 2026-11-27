@@ -20,7 +20,8 @@ const PassportPage = lazy(() => T().then((m) => ({ default: m.PassportPage })))
 const VerifyPage = lazy(() => T().then((m) => ({ default: m.VerifyPage })))
 const DocumentsPage = lazy(() => T().then((m) => ({ default: m.DocumentsPage })))
 const RoiPage = lazy(() => T().then((m) => ({ default: m.RoiPage })))
-const IntakePage = lazy(() => T().then((m) => ({ default: m.IntakePage })))
+const IntakePage = lazy(() => import('./pages/Intake'))
+const ClusterPage = lazy(() => import('./pages/Cluster'))
 const SettingsPage = lazy(() => T().then((m) => ({ default: m.SettingsPage })))
 
 function NotFound() {
@@ -49,6 +50,7 @@ export default function App() {
             <Route path="/documents" element={<DocumentsPage />} />
             <Route path="/roi" element={<RoiPage />} />
             <Route path="/intake" element={<IntakePage />} />
+            <Route path="/cluster" element={<ClusterPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>

@@ -60,6 +60,24 @@ PRODUCT_MAP = [
         "needs": ["leather cutting", "machine stitching"],
         "missing_hint": "Industrial sewing machines",
     },
+    {
+        "product": "Surgical scissors & forceps (reusable)",
+        "family": "surgical instruments",
+        "needs": ["forging", "grinding", "polishing"],
+        "missing_hint": None,
+    },
+    {
+        "product": "Beauty & manicure instruments",
+        "family": "surgical instruments",
+        "needs": ["forging", "grinding", "polishing"],
+        "missing_hint": "Dies for the new instrument shapes",
+    },
+    {
+        "product": "Sterile single-use instruments",
+        "family": "surgical instruments",
+        "needs": ["grinding", "polishing", "clean-room sterile packing"],
+        "missing_hint": "Clean room and validated sterilisation (major investment)",
+    },
 ]
 
 
@@ -109,7 +127,9 @@ def export_dna(profile: dict | None = None) -> DnaResult:
     ladder.sort(key=lambda x: order[x.rung])
     radar = [{"skill": k.title(), "value": v, "provenance": "USER_DECLARED"} for k, v in skills.items()]
     have = {c["code"] for c in cap.get("certifications", []) if c.get("status") == "VERIFIED"}
-    missing_certs = [c for c in ["ISO9001", "BSCI", "FIFA_QUALITY"] if c not in have]
+    families = data["capability"]["product_families"]
+    wanted = ["ISO9001", "ISO13485", "CE_MDR"] if "surgical instruments" in families else ["ISO9001", "BSCI", "FIFA_QUALITY"]
+    missing_certs = [c for c in wanted if c not in have]
     ready = sum(1 for x in ladder if x.rung == "READY_NOW")
     summary = (
         f"{data['factory']['name']} can export {ready} product type(s) today; "

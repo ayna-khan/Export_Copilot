@@ -3,7 +3,8 @@ import { AlertOctagon, CheckCircle2, Circle, Download, Loader2, MessageCircle, P
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Card, ErrorBox, Jargon, PageHeader, Stat, StatusPill } from '../components/ui'
-import { API_URL, download, fmt, get, post, postBlob } from '../lib/api'
+import { download, fmt, get, post, postBlob, streamEvents } from '../lib/api'
+import { getRfq } from '../lib/session'
 import type { AllianceResult, Match, QuoteResult, SimResult, StageEvent, TrustResult } from '../lib/types'
 
 interface DemoRfq { id: string; title: string; channel: string; sender: string; text: string }
@@ -16,7 +17,7 @@ const MIN_STAGE_MS = 420 // display pacing so humans can follow; real server tim
 
 export default function Run() {
   const [rfqs, setRfqs] = useState<DemoRfq[]>([])
-  const [rfqId, setRfqId] = useState('rfq-nordfeld')
+  const [rfqId, setRfqId] = useState(getRfq() ? 'mine' : 'rfq-nordfeld')
   const [stages, setStages] = useState<{ key: string; label: string }[]>([])
   const [events, setEvents] = useState<Record<string, StageEvent>>({})
   const [results, setResults] = useState<Record<string, any> | null>(null)
@@ -29,7 +30,7 @@ export default function Run() {
   const timer = useRef<number | null>(null)
   const t0 = useRef(0)
 
-  useEffect(() => { get<{ rfqs: DemoRfq[] }>('/api/demo').then((d) => setRfqs(d.rfqs)).catch(() => setError('The server is waking up — please try again in a few seconds.')) }, [])
+  useEffect(() => { get<{ rfqs: DemoRfq[] }>('/api/demo').then((d) => { const mine = getRfq(); setRfqs([...(mine ? [{ id: 'mine', title: 'My own buyer inquiry', channel: 'pasted', sender: mine.sender || 'unknown', text: mine.text }] : []), ...d.rfqs]) }).catch(() => setError('The server is waking up — please try again in a few seconds.')) }, [])
   useEffect(() => () => { if (timer.current) window.clearInterval(timer.current) }, [])
 
   function start() {
@@ -38,7 +39,6 @@ export default function Run() {
     t0.current = performance.now()
     if (timer.current) window.clearInterval(timer.current)
     timer.current = window.setInterval(() => setElapsed((performance.now() - t0.current) / 1000), 100)
-    const es = new EventSource(`${API_URL}/api/run/stream?rfq_id=${encodeURIComponent(rfqId)}`)
     let draining = false
     const drain = () => {
       if (draining) return
@@ -57,15 +57,10 @@ export default function Run() {
       }
       step()
     }
-    const push = (e: MessageEvent) => { queue.current.push(JSON.parse(e.data)); drain() }
-    es.addEventListener('start', push)
-    es.addEventListener('stage', push)
-    es.addEventListener('result', (e) => { push(e as MessageEvent); es.close() })
-    es.onerror = () => {
-      es.close()
-      if (!queue.current.length) { setRunning(false); if (timer.current) window.clearInterval(timer.current) }
-      setError((prev) => prev ?? null)
-    }
+    const mine = rfqId === 'mine' ? getRfq() : null
+    streamEvents(mine ? '/api/run/stream' : `/api/run/stream?rfq_id=${encodeURIComponent(rfqId)}`, mine ? { text: mine.text, sender: mine.sender || null } : null,
+      (ev) => { queue.current.push(ev); drain() })
+      .catch((e) => { setRunning(false); if (timer.current) window.clearInterval(timer.current); setError(e.message) })
   }
 
   const rfq = rfqs.find((r) => r.id === rfqId)
@@ -76,8 +71,9 @@ export default function Run() {
   const all: AllianceResult | undefined = results?.alliance?.result
   const matches: Match[] = results?.buyers?.matches ?? []
 
-  async function pdf() { download(await postBlob('/api/documents/quotation.pdf', { rfq_id: rfqId }), 'quotation.pdf') }
-  async function whatsapp() { const d = await post<{ whatsapp_en: string }>('/api/documents/summary', { rfq_id: rfqId }); setWa(d.whatsapp_en) }
+  const docBody = () => (rfqId === 'mine' ? { rfq_text: getRfq()?.text } : { rfq_id: rfqId })
+  async function pdf() { download(await postBlob('/api/documents/quotation.pdf', docBody()), 'quotation.pdf') }
+  async function whatsapp() { const d = await post<{ whatsapp_en: string }>('/api/documents/summary', docBody()); setWa(d.whatsapp_en) }
 
   return (
     <div>

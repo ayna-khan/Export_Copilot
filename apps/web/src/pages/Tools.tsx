@@ -1,9 +1,10 @@
-import { Check, Copy, Download, FileText, Link2, Mic, MicOff, QrCode, Send, ShieldCheck, Trash2 } from 'lucide-react'
+import { Check, Copy, Download, FileText, Link2, QrCode, Send, ShieldCheck, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { Badge, Card, ErrorBox, Loading, Logo, PageHeader, Skeleton, Stat, StatusPill } from '../components/ui'
 import { API_URL, download, fmt, get, localStorageSafe, post, postBlob } from '../lib/api'
 import { useApp } from '../lib/store'
+import { rfqBody, setProfile, setRfq } from '../lib/session'
 import { Slider } from './Quote'
 
 /* ---------------- Negotiation Dojo ---------------- */
@@ -81,14 +82,14 @@ export function DojoPage() {
 
 /* ---------------- Export Passport ---------------- */
 export function PassportPage() {
-  const [share, setShare] = useState<{ id: string; url: string; expires_at: string; qr: string } | null>(null)
+  const [share, setShare] = useState<{ id: string; url: string; expires_at: string; qr: string; revoke_token: string } | null>(null)
   const [days, setDays] = useState(14)
   const [revoked, setRevoked] = useState(false)
   const [demo, setDemo] = useState<any>(null)
   useEffect(() => { get<any>('/api/demo').then(setDemo) }, [])
   const cap = demo?.factory.capability
   async function create() { setRevoked(false); setShare(await post('/api/passport/share', { days_valid: days })) }
-  async function revoke() { if (share) { await post(`/api/passport/revoke/${share.id}`); setRevoked(true) } }
+  async function revoke() { if (share) { await post(`/api/passport/revoke/${share.id}`, { revoke_token: share.revoke_token }); setRevoked(true) } }
   return (
     <div>
       <PageHeader eyebrow="Reusable, verifiable identity" title="Export Passport" subtitle="Your factory’s credentials in one place. Share buyer-specific evidence packages through signed links that expire — and that you can revoke at any time." />
@@ -150,7 +151,7 @@ export function VerifyPage() {
 export function DocumentsPage() {
   const [sum, setSum] = useState<any>(null)
   const [copied, setCopied] = useState<string | null>(null)
-  useEffect(() => { post('/api/documents/summary', { rfq_id: 'rfq-nordfeld' }).then(setSum) }, [])
+  useEffect(() => { post('/api/documents/summary', rfqBody()).then(setSum) }, [])
   const copy = (k: string, t: string) => { navigator.clipboard?.writeText(t); setCopied(k); setTimeout(() => setCopied(null), 1500) }
   return (
     <div>
@@ -158,7 +159,7 @@ export function DocumentsPage() {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Quotation / Proforma (PDF)" right={<FileText className="text-green-700" />}>
           <p className="text-sm text-ink-soft">Priced at your anchor price, with Incoterm, payment, packaging, compliance notes, provenance footnotes and a disclaimer. The internal pricing basis is marked “remove before sending”.</p>
-          <button className="btn-primary mt-3" onClick={async () => download(await postBlob('/api/documents/quotation.pdf', { rfq_id: 'rfq-nordfeld' }), 'quotation.pdf')}><Download size={18} />Download PDF</button>
+          <button className="btn-primary mt-3" onClick={async () => download(await postBlob('/api/documents/quotation.pdf', rfqBody()), 'quotation.pdf')}><Download size={18} />Download PDF</button>
         </Card>
         {!sum ? <Skeleton /> : (
           <>
@@ -213,64 +214,6 @@ export function RoiPage() {
   )
 }
 
-/* ---------------- Intake (voice / form) ---------------- */
-export function IntakePage() {
-  const [mode, setMode] = useState<'voice' | 'form'>('voice')
-  const [transcript, setTranscript] = useState('hum football banate hain, mahine mein paanch hazaar, 40 karigar hain, PU aur latex use karte hain')
-  const [listening, setListening] = useState(false)
-  const [res, setRes] = useState<any>(null)
-  const [confirmed, setConfirmed] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-  const rec = useRef<any>(null)
-  const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-
-  function listen() {
-    if (!SR) { setErr('Voice input is not supported in this browser — type instead (Chrome on Android supports it).'); return }
-    const r = new SR(); r.lang = 'ur-PK'; r.interimResults = true; r.continuous = false
-    r.onresult = (e: any) => setTranscript(Array.from(e.results).map((x: any) => x[0].transcript).join(' '))
-    r.onend = () => setListening(false); r.onerror = () => { setListening(false); setErr('Could not hear you — please try again or type.') }
-    rec.current = r; r.start(); setListening(true)
-  }
-  async function understand() { setErr(null); setConfirmed(false); try { setRes(await post('/api/voice/intake', { transcript })) } catch (e: any) { setErr(e.message) } }
-
-  return (
-    <div className="max-w-3xl">
-      <PageHeader eyebrow="First useful result in 5 minutes" title="Tell us about your factory" subtitle="Speak in Urdu, Roman Urdu or English. We read back what we understood — nothing is saved until you confirm." />
-      <div className="mb-4 flex gap-2">{(['voice', 'form'] as const).map((m) => <button key={m} className={`chip min-h-[40px] px-4 text-sm ${mode === m ? 'bg-green-900 text-white' : 'bg-green-100 text-green-900'}`} onClick={() => setMode(m)}>{m === 'voice' ? 'Speak / type' : 'Guided form'}</button>)}</div>
-      {mode === 'voice' ? (
-        <Card>
-          <div className="flex flex-col items-center gap-3 py-4">
-            <button onClick={listening ? () => rec.current?.stop() : listen} className={`grid h-24 w-24 place-items-center rounded-full ${listening ? 'animate-pulse bg-danger' : 'bg-green-900'} text-white shadow-lg`} aria-label={listening ? 'Stop listening' : 'Start speaking'}>
-              {listening ? <MicOff size={40} /> : <Mic size={40} />}</button>
-            <p className="text-sm text-ink-soft">{listening ? 'Listening… (ur-PK)' : 'Tap and speak, e.g. “hum football banate hain, mahine mein paanch hazaar…”'}</p>
-          </div>
-          <textarea className="input min-h-[90px] py-2" value={transcript} onChange={(e) => setTranscript(e.target.value)} aria-label="Transcript" />
-          <button className="btn-primary mt-3" onClick={understand}>Understand</button>
-          {err && <div className="mt-3"><ErrorBox error={err} /></div>}
-          {res && (
-            <div className="mt-5 rounded-2xl border-2 border-gold p-4">
-              <div className="flex items-center justify-between"><b className="text-green-900">Here’s what we understood</b><Badge kind="AI_SUGGESTED" /></div>
-              <p className="mt-2">{res.extracted.readback_en}</p>
-              <p className="urdu mt-1 text-lg" dir="rtl" lang="ur">{res.extracted.readback_ur}</p>
-              <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">{[['Product', res.extracted.product], ['Monthly capacity', res.extracted.monthly_capacity_units], ['Workers', res.extracted.workers], ['Materials', res.extracted.materials?.join(', ')], ['Machinery', res.extracted.machinery?.join(', ')]].map(([k, v]) => <div key={k} className="rounded-lg bg-green-50 p-2"><dt className="text-xs text-ink-soft">{k}</dt><dd className="font-semibold">{v || '—'}</dd></div>)}</dl>
-              <div className="mt-3 flex gap-2"><button className="btn-primary" onClick={() => setConfirmed(true)}><Check size={18} />Yes, that’s right</button><button className="btn-ghost" onClick={() => setRes(null)}>No, let me fix it</button></div>
-              {confirmed && <p className="mt-3 rounded-xl bg-green-100 p-3 text-sm text-green-900">Confirmed. In the demo we use the Noor Sports Works profile; sign in (Settings) to save your own profile privately.</p>}
-              <p className="mt-2 text-xs text-ink-soft">Extractor: {res.extractor}. {res.provenance}.</p>
-            </div>)}
-        </Card>
-      ) : (
-        <Card title="Guided form">
-          <div className="grid gap-3 md:grid-cols-2">
-            {[['Product you make', 'Hand-stitched footballs'], ['Monthly capacity (pcs)', '4500'], ['Workers', '40'], ['Main materials', 'PU, latex bladder'], ['Machinery', 'Cutting press, printing table'], ['Certificates', 'ISO 9001 (self-declared)']].map(([l, p]) => (
-              <label key={l}><span className="label">{l}</span><input className="input mt-1" placeholder={p} /></label>))}
-          </div>
-          <p className="mt-3 text-sm text-ink-soft">Photos of products and machines can be added in the next version (Machine Eye) — everything detected will be marked AI suggested until you confirm.</p>
-        </Card>
-      )}
-    </div>
-  )
-}
-
 /* ---------------- Settings & Privacy ---------------- */
 export function SettingsPage() {
   const { lang, setLang, fontScale, setFontScale } = useApp()
@@ -293,6 +236,10 @@ export function SettingsPage() {
           <button className={`chip min-h-[40px] px-4 ${lang === 'en' ? 'bg-green-900 text-white' : 'bg-green-100'}`} onClick={() => setLang('en')}>English</button>
           <button className={`chip min-h-[40px] px-4 urdu ${lang === 'ur' ? 'bg-green-900 text-white' : 'bg-green-100'}`} onClick={() => setLang('ur')}>اردو</button></div>
         <div className="mt-4"><Slider label={`Text size: ${fontScale}px`} min={15} max={22} step={1} value={fontScale} onChange={setFontScale} /></div>
+      </Card>
+      <Card title="Data in this browser">
+        <p className="text-sm">Your factory profile and your own buyer inquiry are kept only in this browser and sent with each request. Guests’ data is not stored on our server.</p>
+        <button className="btn-ghost mt-3 text-danger" onClick={() => { setProfile(null); setRfq(null); window.location.assign('/') }}><Trash2 size={18} />Clear and return to the demo</button>
       </Card>
       <Card title="Account (optional)">
         {me ? (

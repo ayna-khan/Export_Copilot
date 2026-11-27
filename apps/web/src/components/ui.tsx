@@ -1,6 +1,7 @@
 import { AlertTriangle, BadgeCheck, Bot, FlaskConical, HelpCircle, Link2, Loader2, UserRound } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useApp, type Explain, type Provenance } from '../lib/store'
+import { PAGE_UR } from '../lib/i18n'
 
 const BADGE: Record<Provenance['kind'], { label: string; cls: string; icon: ReactNode; help: string }> = {
   VERIFIED_DOCUMENT: { label: 'Verified', cls: 'bg-green-900 text-white', icon: <BadgeCheck size={12} />, help: 'Checked against an uploaded document.' },
@@ -103,11 +104,13 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => vo
 }
 
 export function PageHeader({ title, subtitle, children, eyebrow }: { title: string; subtitle?: ReactNode; children?: ReactNode; eyebrow?: string }) {
+  const urdu = useApp((s) => s.lang) === 'ur' ? PAGE_UR[window.location.pathname] : undefined
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-3xl">
         {eyebrow && <div className="label text-gold-dark">{eyebrow}</div>}
         <h1 className="h-section">{title}</h1>
+        {urdu && <p className="urdu mt-2 text-lg text-green-900" dir="rtl" lang="ur">{urdu}</p>}
         {subtitle && <p className="mt-2 text-ink-soft">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}

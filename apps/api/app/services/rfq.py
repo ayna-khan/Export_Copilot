@@ -54,6 +54,8 @@ PRODUCT_FAMILIES = [
     ("leather goods", r"\bleather\b"),
 ]
 
+SURGICAL_STAGES = ["forging", "grinding", "polishing", "packing"]
+
 FOOTBALL_STAGES = {
     "hand": ["panel cutting", "screen printing", "hand stitching", "inflation testing", "packing"],
     "thermo": ["panel cutting", "screen printing", "thermal bonding", "inflation testing", "packing"],
@@ -397,6 +399,8 @@ def parse(text: str, today: date | None = None, use_llm: bool = True) -> RfqPars
             fam = name
             break
     stages: list[str] = []
+    if fam == "surgical instruments":
+        stages = list(SURGICAL_STAGES)
     if fam == "footballs":
         low = text.lower()
         kind = "thermo" if "thermo" in low or "bonded" in low else "machine" if "machine stitch" in low else "hand"

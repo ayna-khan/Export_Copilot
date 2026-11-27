@@ -184,3 +184,13 @@ def test_cluster_is_aggregate_and_rfq_has_extra_cost():
 def test_seed_without_provenance_is_rejected():
     with pytest.raises(ValueError):
         seeds.validate_provenance("x", {"rules": [{"id": "a"}]})
+
+
+def test_order_for_a_product_you_do_not_make_is_no_go_and_surgical_generalises():
+    wrong = client.post("/api/run", json={"text": seeds.rfq("rfq-nordfeld")["text"]}, headers=_profile_header()).json()
+    pkg = wrong["result"]["results"]["package"]
+    assert pkg["decision"] == "NO-GO" and "surgical instruments" in pkg["reasons"][0]
+    ok = client.post("/api/run", json={"text": seeds.rfq("rfq-surgical")["text"]}, headers=_profile_header()).json()
+    res = ok["result"]["results"]
+    assert res["rfq"]["product_family"] == "surgical instruments" and res["package"]["decision"] != "NO-GO"
+    assert any(i["rung"] == "READY_NOW" for i in res["dna"]["ladder"])

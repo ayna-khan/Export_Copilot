@@ -2,16 +2,18 @@ import { useEffect, useState } from 'react'
 import { CashTimeline, ProfitHistogram, Tornado } from '../components/charts'
 import { Badge, Card, ErrorBox, Jargon, PageHeader, Skeleton, Stat } from '../components/ui'
 import { fmt, post } from '../lib/api'
+import { rfqBody } from '../lib/session'
 import type { Mitigation, SimResult } from '../lib/types'
 import { Slider } from './Quote'
 
 export default function Simulator() {
-  const [price, setPrice] = useState(8.9)
+  const [price, setPrice] = useState<number | null>(null)
   const [advance, setAdvance] = useState(30)
   const [fxVol, setFxVol] = useState(10)
   const [defect, setDefect] = useState(3)
   const [delayMax, setDelayMax] = useState(25)
   const [prodDays, setProdDays] = useState(55)
+  const [range, setRange] = useState<[number, number]>([7, 11])
   const [seed, setSeed] = useState(42)
   const [missingCert, setMissingCert] = useState(true)
   const [data, setData] = useState<{ result: SimResult; mitigations: Mitigation[]; inputs: any } | null>(null)
@@ -19,12 +21,21 @@ export default function Simulator() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
+    post<{ inputs: any }>('/api/quote', rfqBody()).then(({ inputs }) => {
+      const p = Number(inputs.target_price)
+      setPrice(p); setRange([Math.round(p * 7.5) / 10, Math.round(p * 13) / 10])
+      setAdvance(Math.round(Number(inputs.advance_pct) * 100)); setProdDays(inputs.production_days)
+    }).catch((e) => setErr(e.message))
+  }, [])
+
+  useEffect(() => {
+    if (price === null) return
     const t = setTimeout(() => {
       setBusy(true)
       // Beta(a, b) with mean = defect%: keep a=2, solve b
       const a = 2, b = Math.max(2, a / (defect / 100) - a)
       post<{ result: SimResult; mitigations: Mitigation[]; inputs: any }>('/api/simulate', {
-        rfq_id: 'rfq-nordfeld', price, advance_pct: advance / 100, production_days: prodDays, seed, runs: 5000, missing_certifications: missingCert,
+        ...rfqBody(), price, advance_pct: advance / 100, production_days: prodDays, seed, runs: 5000, missing_certifications: missingCert,
         assumptions: { fx_annual_vol: fxVol / 100, defect_beta_a: a, defect_beta_b: b, prod_delay_max_days: delayMax },
       }).then((d) => { setData(d); setErr(null) }).catch((e) => setErr(e.message)).finally(() => setBusy(false))
     }, 300)
@@ -42,9 +53,9 @@ export default function Simulator() {
       <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <Card title="What if…">
           <div className="space-y-5">
-            <Slider label={`Price: USD ${price.toFixed(2)}`} min={7} max={11} step={0.05} value={price} onChange={setPrice} />
+            <Slider label={`Price: USD ${(price ?? 0).toFixed(2)}`} min={range[0]} max={range[1]} step={0.05} value={price ?? 0} onChange={setPrice} />
             <Slider label={`Advance: ${advance}%`} min={0} max={100} step={5} value={advance} onChange={setAdvance} />
-            <Slider label={`Planned production: ${prodDays} days`} min={30} max={120} step={1} value={prodDays} onChange={setProdDays} />
+            <Slider label={`Planned production: ${prodDays} days`} min={30} max={Math.max(120, prodDays)} step={1} value={prodDays} onChange={setProdDays} />
             <Slider label={`FX volatility: ${fxVol}% / year`} min={0} max={30} step={1} value={fxVol} onChange={setFxVol} />
             <Slider label={`Average defect rate: ${defect}%`} min={1} max={12} step={0.5} value={defect} onChange={setDefect} />
             <Slider label={`Worst production delay: ${delayMax} days`} min={5} max={60} step={1} value={delayMax} onChange={setDelayMax} />

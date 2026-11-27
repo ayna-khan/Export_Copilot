@@ -38,7 +38,7 @@ class Settings:
         self.jwt_expire_minutes: int = int(os.getenv("JWT_EXPIRE_MINUTES", "60"))
         self.cors_origins: list[str] = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
         self.upload_max_mb: int = int(os.getenv("UPLOAD_MAX_MB", "8"))
-        self.public_base_url: str = os.getenv("PUBLIC_BASE_URL", "http://localhost:5173")
+        self.public_base_url: str = os.getenv("PUBLIC_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:5173"
 
     @property
     def llm_enabled(self) -> bool:

@@ -27,7 +27,7 @@ test('scam inquiry is flagged NO-GO', async ({ page }) => {
   await expect(page.getByTestId('decision')).toHaveText('NO-GO', { timeout: 30_000 })
 })
 
-for (const path of ['/quote', '/simulator', '/rfq', '/compliance', '/alliance', '/dna', '/markets', '/buyers', '/roi', '/documents', '/passport', '/dojo', '/intake', '/settings']) {
+for (const path of ['/quote', '/simulator', '/rfq', '/compliance', '/alliance', '/dna', '/markets', '/buyers', '/roi', '/documents', '/passport', '/dojo', '/intake', '/settings', '/cluster']) {
   test(`page renders without errors: ${path}`, async ({ page }) => {
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
@@ -39,3 +39,30 @@ for (const path of ['/quote', '/simulator', '/rfq', '/compliance', '/alliance', 
     expect(errors).toEqual([])
   })
 }
+
+test('a maker saves their own factory and the whole app uses it', async ({ page }) => {
+  await page.goto('/intake')
+  await page.getByRole('button', { name: 'Form', exact: true }).click()
+  await page.getByRole('button', { name: 'Surgical instruments (sample)' }).click()
+  await page.getByLabel('Workshop name').fill('Hamza Surgical Works')
+  await page.getByRole('button', { name: 'Save and use my factory' }).click()
+  await expect(page.getByRole('status')).toContainText('Saved')
+  await page.goto('/dna')
+  await expect(page.getByText('Hamza Surgical Works').first()).toBeVisible()
+  await page.goto('/run')
+  await page.getByTestId('start-run').click()
+  await expect(page.getByTestId('decision')).toBeVisible({ timeout: 30_000 })
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/04-own-factory-run.png`, fullPage: true })
+})
+
+test('a pasted inquiry flows into pricing', async ({ page }) => {
+  await page.goto('/rfq')
+  await page.getByLabel('Buyer inquiry text').fill('Hello, we need 3,000 pcs hand stitched footballs size 5, target price USD 11.50 FOB Karachi, delivery Rotterdam. Regards, Anna')
+  await page.getByRole('button', { name: /Translate for my factory/ }).click()
+  await expect(page.getByText('now use this inquiry')).toBeVisible()
+  await page.goto('/quote')
+  await expect(page.getByText(/Quantity: 3,000 pcs/)).toBeVisible()
+  await page.goto('/run')
+  await page.getByTestId('start-run').click()
+  await expect(page.getByTestId('decision')).toBeVisible({ timeout: 30_000 })
+})

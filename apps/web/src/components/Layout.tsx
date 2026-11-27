@@ -4,12 +4,13 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useT } from '../lib/i18n'
 import { useApp } from '../lib/store'
+import { getProfile } from '../lib/session'
 import { Badge, Logo } from './ui'
 
 const NAV: [string, string][] = [
   ['/run', 'nav.run'], ['/dna', 'nav.dna'], ['/markets', 'nav.markets'], ['/buyers', 'nav.buyers'], ['/rfq', 'nav.rfq'],
   ['/quote', 'nav.quote'], ['/compliance', 'nav.compliance'], ['/simulator', 'nav.simulator'], ['/alliance', 'nav.alliance'],
-  ['/dojo', 'nav.dojo'], ['/passport', 'nav.passport'], ['/documents', 'nav.documents'], ['/roi', 'nav.roi'], ['/intake', 'nav.intake'],
+  ['/dojo', 'nav.dojo'], ['/passport', 'nav.passport'], ['/documents', 'nav.documents'], ['/roi', 'nav.roi'], ['/intake', 'nav.intake'], ['/cluster', 'nav.cluster'],
   ['/settings', 'nav.settings'],
 ]
 
@@ -17,7 +18,7 @@ export function DemoBanner() {
   const t = useT()
   return (
     <div className="hatched border-b border-slateblue/30 bg-white/70 px-4 py-1.5 text-center text-sm text-slateblue" role="note">
-      <FlaskConical size={14} className="mr-1 inline" />{t('demo.banner')}
+      <FlaskConical size={14} className="mr-1 inline" />{t(getProfile() ? 'demo.banner.own' : 'demo.banner')}
     </div>
   )
 }

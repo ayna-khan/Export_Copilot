@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Waterfall } from '../components/charts'
 import { Badge, Card, ErrorBox, Jargon, PageHeader, Skeleton, Stat } from '../components/ui'
 import { fmt, post } from '../lib/api'
+import { rfqBody } from '../lib/session'
 import type { QuoteResult, TraceStep } from '../lib/types'
 
 const INCOTERMS = ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'DAP']
@@ -15,27 +16,33 @@ function useDebounced<T>(v: T, ms = 250): T {
   return useMemo(() => JSON.parse(d) as T, [d])
 }
 
+interface Levers { price: number; qty: number; incoterm: string; advance: number; terms: string; pack: number; mat: number }
+
 export default function Quote() {
-  const [price, setPrice] = useState(8.9)
-  const [qty, setQty] = useState(12000)
-  const [incoterm, setIncoterm] = useState('FOB')
-  const [advance, setAdvance] = useState(30)
-  const [terms, setTerms] = useState('CAD')
-  const [pack, setPack] = useState(45)
-  const [pu, setPu] = useState(260)
+  const [levers, setLevers] = useState<Levers | null>(null)
   const [res, setRes] = useState<{ inputs: any; result: QuoteResult } | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const params = useDebounced({ price, qty, incoterm, advance, terms, pack, pu })
-  const baseBom = useRef<any[] | null>(null)
+  const params = useDebounced(levers)
+  const baseBom = useRef<any[]>([])
 
   useEffect(() => {
+    post<{ inputs: any; result: QuoteResult }>('/api/quote', rfqBody()).then((r) => {
+      const i = r.inputs
+      baseBom.current = i.bom
+      setRes(r)
+      setLevers({ price: Number(i.target_price), qty: i.quantity, incoterm: i.incoterm, advance: Math.round(Number(i.advance_pct) * 100), terms: i.balance_terms, pack: Number(i.packaging_pkr_per_unit), mat: Number(i.bom[0].unit_price_pkr) })
+    }).catch((e) => setErr(e.message))
+  }, [])
+
+  useEffect(() => {
+    if (!params) return
     let alive = true
-    const bom = baseBom.current?.map((b) => (b.name.startsWith('PU') ? { ...b, unit_price_pkr: String(params.pu) } : b))
+    const bom = baseBom.current.map((b, i) => (i === 0 ? { ...b, unit_price_pkr: String(params.mat) } : b))
     post<{ inputs: any; result: QuoteResult }>('/api/quote', {
-      rfq_id: 'rfq-nordfeld', price: params.price,
+      ...rfqBody(), price: params.price,
       overrides: { quantity: params.qty, incoterm: params.incoterm, advance_pct: params.advance / 100, balance_terms: params.terms,
-        packaging_pkr_per_unit: params.pack, target_price: params.price, ...(bom ? { bom } : {}) },
-    }).then((r) => { if (!alive) return; setRes(r); setErr(null); if (!baseBom.current) baseBom.current = r.inputs.bom })
+        packaging_pkr_per_unit: params.pack, target_price: params.price, bom },
+    }).then((r) => { if (alive) { setRes(r); setErr(null) } })
       .catch((e) => alive && setErr(e.message))
     return () => { alive = false }
   }, [params])
@@ -44,6 +51,12 @@ export default function Quote() {
   const tr = useMemo(() => Object.fromEntries((q?.trace ?? []).map((t) => [t.key, t])) as Record<string, TraceStep>, [q])
   const ex = (key: string, title: string, value: string) => ({ title, value, formula: tr[key]?.formula, inputs: tr[key]?.inputs,
     provenance: { kind: 'USER_DECLARED' as const, notes: 'Calculated by the ReverseQuote engine from your declared costs (Decimal arithmetic, unit-tested).' } })
+
+  if (!levers) return err ? <ErrorBox error={err} /> : <Skeleton className="h-96" />
+  const { price, qty, incoterm, advance, terms, pack, mat } = levers
+  const set = <K extends keyof Levers>(k: K) => (v: Levers[K]) => setLevers((l) => ({ ...l!, [k]: v }))
+  const range = (v: number) => ({ min: Math.max(1, Math.round(v * 0.5)), max: Math.round(v * 2) })
+  const base = Number(baseBom.current[0]?.unit_price_pkr ?? mat)
 
   return (
     <div>
@@ -55,16 +68,16 @@ export default function Quote() {
       <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <Card title="Deal levers">
           <div className="space-y-5">
-            <Slider label={`Price per piece: USD ${price.toFixed(2)}`} min={6} max={12} step={0.05} value={price} onChange={setPrice} />
-            <Slider label={`Quantity: ${fmt.int(qty)} pcs`} min={500} max={30000} step={500} value={qty} onChange={setQty} />
+            <Slider label={`Price per piece: USD ${price.toFixed(2)}`} min={Math.round(price * 6) / 10} max={Math.round(price * 14) / 10} step={0.05} value={price} onChange={set('price')} />
+            <Slider label={`Quantity: ${fmt.int(qty)} pcs`} min={500} max={Math.max(30000, qty)} step={500} value={qty} onChange={set('qty')} />
             <div><div className="label mb-1"><Jargon term="Incoterm" /></div>
-              <div className="flex flex-wrap gap-1.5">{INCOTERMS.map((i) => <button key={i} onClick={() => setIncoterm(i)} className={`chip min-h-[36px] px-3 text-sm ${incoterm === i ? 'bg-green-900 text-white' : 'bg-green-100 text-green-900'}`}>{i}</button>)}</div>
+              <div className="flex flex-wrap gap-1.5">{INCOTERMS.map((i) => <button key={i} onClick={() => set('incoterm')(i)} className={`chip min-h-[36px] px-3 text-sm ${incoterm === i ? 'bg-green-900 text-white' : 'bg-green-100 text-green-900'}`}>{i}</button>)}</div>
               <p className="mt-1 text-xs text-ink-soft"><Jargon term={incoterm === 'CIF' ? 'CIF' : incoterm === 'DAP' ? 'DAP' : incoterm === 'EXW' ? 'EXW' : 'FOB'}>What does {incoterm} mean?</Jargon></p></div>
-            <Slider label={`Advance payment: ${advance}%`} min={0} max={100} step={5} value={advance} onChange={setAdvance} />
+            <Slider label={`Advance payment: ${advance}%`} min={0} max={100} step={5} value={advance} onChange={set('advance')} />
             <div><label className="label" htmlFor="terms">Balance payment</label>
-              <select id="terms" className="input mt-1" value={terms} onChange={(e) => setTerms(e.target.value)}>{TERMS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-            <Slider label={`Packaging: PKR ${pack}/pc`} min={20} max={150} step={5} value={pack} onChange={setPack} />
-            <Slider label={`Material choice — PU leather: PKR ${pu}/sq ft`} min={150} max={400} step={10} value={pu} onChange={setPu} />
+              <select id="terms" className="input mt-1" value={terms} onChange={(e) => set('terms')(e.target.value)}>{TERMS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+            <Slider label={`Packaging: PKR ${pack}/pc`} min={0} max={Math.max(150, pack)} step={5} value={pack} onChange={set('pack')} />
+            <Slider label={`Material choice — ${baseBom.current[0]?.name}: PKR ${mat}`} {...range(base)} step={5} value={mat} onChange={set('mat')} />
           </div>
         </Card>
 

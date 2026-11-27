@@ -2,12 +2,14 @@ import { Copy, FileUp, ShieldAlert, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Card, ErrorBox, Loading, PageHeader, StatusPill } from '../components/ui'
-import { API_URL, fmt, get, post } from '../lib/api'
+import { fmt, get, post, upload as uploadFile } from '../lib/api'
+import { getRfq, setRfq } from '../lib/session'
 import type { Field, RfqParse, TrustResult } from '../lib/types'
 
 interface Resp {
   parse: RfqParse; trust: TrustResult
   feasibility: { verdict: string; summary: string; constraints: { key: string; label: string; status: string; reason: string; cheapest_fix: string | null }[]; months_needed: number }
+  extra_production_cost: { total_pkr: number; items: { label: string; pkr: number; provenance: 'USER_DECLARED' | 'SIMULATED' }[] }
   quote_preview: { margin_pct: string; verdict: string; walk_away: string; break_even: string; currency: string; target_assumed: boolean }
 }
 
@@ -20,23 +22,34 @@ export default function Rfq() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
+  const [note, setNote] = useState<string | null>(null)
+
   useEffect(() => {
     get<{ rfqs: any[] }>('/api/demo').then((d) => {
-      setDemo(d.rfqs); setText(d.rfqs[0].text); setSender(d.rfqs[0].sender)
-      post<Resp>('/api/rfq/parse', { text: d.rfqs[0].text, sender: d.rfqs[0].sender }).then(setRes).catch(() => {})
+      setDemo(d.rfqs)
+      const start = getRfq() ?? d.rfqs[0]
+      setText(start.text); setSender(start.sender)
+      post<Resp>('/api/rfq/parse', { text: start.text, sender: start.sender }).then(setRes).catch(() => {})
     }).catch(() => setErr('The server is waking up — please try again in a few seconds.'))
   }, [])
 
   async function analyse() {
     setBusy(true); setErr(null)
-    try { setRes(await post<Resp>('/api/rfq/parse', { text, sender })) } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
+    try {
+      setRes(await post<Resp>('/api/rfq/parse', { text, sender }))
+      // Quote, Simulator, Documents and the Run now work on this inquiry.
+      const isDemo = demo[0]?.text === text
+      setRfq(isDemo ? null : { text, sender })
+      setNote(isDemo ? null : 'ReverseQuote, Deal Simulator, Documents and the Run now use this inquiry.')
+    } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
   }
   async function upload(f: File) {
-    const fd = new FormData(); fd.append('file', f)
+    setErr(null); setBusy(true)
     try {
-      const r = await fetch(`${API_URL}/api/rfq/upload`, { method: 'POST', body: fd })
-      const j = await r.json(); if (!r.ok) throw new Error(j.detail); setText(j.text); setRes(null)
-    } catch (e: any) { setErr(e.message) }
+      const r = await uploadFile<{ text: string; ocr: boolean }>('/api/rfq/upload', 'file', [f])
+      setText(r.text); setRes(null)
+      setNote(r.ocr ? 'Read from an image by AI — please check the text before translating.' : null)
+    } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
   }
 
   const fields = res ? Object.values(res.parse.fields) : []
@@ -49,8 +62,8 @@ export default function Rfq() {
       <Card className="mb-5">
         <div className="flex flex-wrap items-center gap-2">
           {demo.map((d) => <button key={d.id} className="chip min-h-[36px] bg-green-100 px-3 text-sm text-green-900 hover:bg-green-900 hover:text-white" onClick={() => { setText(d.text); setSender(d.sender); setRes(null) }}>{d.title}</button>)}
-          <label className="chip min-h-[36px] cursor-pointer bg-white px-3 text-sm text-green-900 border border-line"><FileUp size={14} />Upload PDF / .txt
-            <input type="file" accept=".pdf,.txt,application/pdf,text/plain" className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} /></label>
+          <label className="chip min-h-[36px] cursor-pointer bg-white px-3 text-sm text-green-900 border border-line"><FileUp size={14} />Upload PDF / photo / .txt
+            <input type="file" accept=".pdf,.txt,application/pdf,text/plain,image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} /></label>
         </div>
         <div className="mt-3 grid gap-3 md:grid-cols-[1fr_260px]">
           <textarea className="input min-h-[160px] py-2 font-mono text-sm" value={text} onChange={(e) => { setText(e.target.value); setRes(null) }} aria-label="Buyer inquiry text" />
@@ -61,6 +74,7 @@ export default function Rfq() {
           </div>
         </div>
       </Card>
+      {note && <p className="mb-4 rounded-xl bg-gold-soft p-3 text-sm">{note}</p>}
       {busy && <Loading text="Reading the inquiry…" />}
       {err && <ErrorBox error={err} />}
       {res && (
@@ -98,6 +112,10 @@ export default function Rfq() {
                 Price check: margin at buyer target <b>{fmt.pct(res.quote_preview.margin_pct)}</b> ({res.quote_preview.verdict}); walk-away {res.quote_preview.currency} {res.quote_preview.walk_away}.
                 {res.quote_preview.target_assumed && <span className="text-warn"> No target price was given — placeholder used.</span>}
                 <Link className="ml-1 font-semibold text-green-700 underline" to="/quote">Open ReverseQuote</Link>
+              </div>
+              <div className="mt-3 rounded-xl border border-line p-3 text-sm">
+                <b>Extra one-off cost to say yes: {fmt.pkr(res.extra_production_cost.total_pkr)}</b>
+                <ul className="mt-1 space-y-1">{res.extra_production_cost.items.map((i) => <li key={i.label} className="flex flex-wrap items-center justify-between gap-1"><span>{i.label}</span><span className="flex items-center gap-1"><span className="tabular">{fmt.pkr(i.pkr)}</span><Badge kind={i.provenance} /></span></li>)}</ul>
               </div>
             </Card>
             <Card title="Questions to send the buyer">

@@ -1,30 +1,21 @@
-# Render Blueprint: FastAPI backend + managed Postgres. Frontend deploys to Vercel (apps/web/vercel.json).
+# Render Blueprint: one free web service (API + web app on one URL) and a free Postgres database.
 services:
   - type: web
-    name: export-copilot-api
-    runtime: python
-    rootDir: apps/api
+    name: export-copilot
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers
     healthCheckPath: /api/health
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.12.7
       - key: DATABASE_URL
         fromDatabase: { name: export-copilot-db, property: connectionString }
       - key: JWT_SECRET
         generateValue: true
       - key: SHARE_LINK_SECRET
         generateValue: true
-      - key: CORS_ORIGINS
-        sync: false   # e.g. https://export-copilot.vercel.app
-      - key: PUBLIC_BASE_URL
-        sync: false   # same as the Vercel URL, used in share links
       - key: GROQ_API_KEY
-        sync: false   # free key from console.groq.com; the app also works without it
-      - key: LLM_MODEL
-        value: openai/gpt-oss-120b
+        sync: false # free key from console.groq.com/keys; the app also works without it
 databases:
   - name: export-copilot-db
     plan: free

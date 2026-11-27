@@ -349,6 +349,17 @@ def run(
         feas = ctx.get("feas")
         reasons, conditions = [], []
         decision = "GO"
+        p = ctx.get("rfq")
+        makes = prof["capability"]["product_families"]
+        if p is not None and p.product_family and p.product_family not in makes:
+            decision = "NO-GO"
+            reasons.append(
+                f"This inquiry is for {p.product_family}, but your profile makes {makes[0]}. "
+                "The price figures use your costs for a different product, so do not quote from them."
+            )
+        elif feas is not None and any(c.key == "stages" and c.status == feasibility.Status.FAIL for c in feas.constraints):
+            decision = "GO WITH CONDITIONS"
+            conditions.append("Some process stages are not in-house — arrange a partner or subcontractor first.")
         if tr and tr.risk_level == "HIGH":
             decision = "NO-GO"
             reasons.append("High scam-risk indicators in the inquiry.")
