@@ -20,7 +20,7 @@ Every package, API, model, dataset and font used by Export Copilot. Updated as w
 | sse-starlette | 2.2.1 | Server-Sent Events for the Reverse Engineering Run | BSD-3 |
 | python-multipart | 0.0.20 | File upload parsing | Apache-2.0 |
 | arabic-reshaper / python-bidi | 3.0.0 / 0.6.3 | Urdu shaping & RTL in PDFs | MIT / LGPL-3.0 |
-| qrcode | 8.0 | QR codes for Export Passport verification | BSD |
+| qrcode | 8.0 | QR codes for Export Passport verification (generated server-side) | BSD |
 | pytest / hypothesis / httpx | 8.3.4 / 6.122.3 / 0.28.1 | Unit, property-based and API tests | MIT / MPL-2.0 / BSD |
 
 ## External APIs & models
@@ -41,6 +41,25 @@ See `docs/DATA_SOURCES.md`. Demo buyers, partner factories and market scores are
 | Plus Jakarta Sans (Google Fonts) | Latin UI | OFL-1.1 |
 | Noto Naskh Arabic (Google Fonts) | Urdu UI & PDFs | OFL-1.1 |
 
-## Frontend — `apps/web/package.json`
+## Frontend — `apps/web/package.json` (exact versions pinned)
 
-(filled in below as packages are added)
+| Name | Version | Purpose | Licence |
+|---|---|---|---|
+| React / React DOM | 18.3.1 | UI | MIT |
+| React Router | 6.28.0 | Routing | MIT |
+| Recharts | 2.13.3 | Waterfall, histogram, tornado, cash timeline, radar charts | MIT |
+| Framer Motion | 11.11.17 | Pipeline & drawer animations (respects reduced motion) | MIT |
+| Zustand | 5.0.1 | UI state (language, font size, explain drawer) | MIT |
+| lucide-react | 0.460.0 | Icons | ISC |
+| Vite / @vitejs/plugin-react | 5.4.x / 4.3.x | Build tooling | MIT |
+| TypeScript | 5.6.3 | Strict typing | Apache-2.0 |
+| Tailwind CSS / PostCSS / Autoprefixer | 3.4.15 / 8.4.49 / 10.4.20 | Styling with design tokens | MIT |
+| Playwright | 1.49.0 | End-to-end test of the demo path | Apache-2.0 |
+| psycopg (binary) | 3.2.3 | Postgres driver (production) | LGPL-3.0 |
+| email-validator | 2.2.0 | Email validation for sign-up | Unlicense |
+
+## Hosting (planned)
+Vercel (frontend), Render (API + Postgres free tier). No analytics or tracking scripts are included.
+
+## Development assistance
+Claude (Anthropic) was used as an AI coding assistant during the hackathon.

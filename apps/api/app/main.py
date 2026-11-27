@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import asynccontextmanager
 import logging
 import secrets
 import time
@@ -28,14 +29,15 @@ from app.services.rfq import parse
 from engines import alliance, cert_roi, matching, reversequote, simulator
 
 log = logging.getLogger("export_copilot")
-app = FastAPI(title="Export Copilot API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="Export Copilot API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=settings().cors_origins, allow_credentials=False,
                    allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"])
-
-
-@app.on_event("startup")
-def _startup() -> None:
-    init_db()
 
 
 @app.exception_handler(Exception)
