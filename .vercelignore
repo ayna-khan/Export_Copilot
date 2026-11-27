@@ -1,0 +1,10 @@
+**/node_modules
+**/.venv
+**/dist
+**/data
+**/__pycache__
+.env
+docs
+apps/api/tests
+apps/api/spikes
+apps/web/test-results

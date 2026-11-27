@@ -67,7 +67,7 @@ See `docs/DATA_SOURCES.md`. Demo buyers, partner factories and market scores are
 GitHub Actions (`.github/workflows/ci.yml`): actions/checkout@v4, actions/setup-python@v5, actions/setup-node@v4. It runs ruff, pytest, ESLint, the TypeScript build and Playwright e2e.
 
 ## Hosting (planned)
-Render (Docker web service + Postgres, free tier). No analytics or tracking scripts are included.
+Vercel Hobby (static web app + one Python function); optional Neon Postgres. A Render/Docker setup is also included. No analytics or tracking scripts are included.
 
 ## Development assistance
 Claude Code (Anthropic) was used as an AI coding assistant during the hackathon.

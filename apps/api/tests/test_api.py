@@ -1,10 +1,12 @@
 """API, extraction, prompt-injection and auth/isolation tests."""
 
 import base64
+import importlib.util
 import json
 import os
 import tempfile
 from datetime import date
+from pathlib import Path
 
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp())
 os.environ["GROQ_API_KEY"] = ""  # tests run on the deterministic path
@@ -194,3 +196,20 @@ def test_order_for_a_product_you_do_not_make_is_no_go_and_surgical_generalises()
     res = ok["result"]["results"]
     assert res["rfq"]["product_family"] == "surgical instruments" and res["package"]["decision"] != "NO-GO"
     assert any(i["rung"] == "READY_NOW" for i in res["dna"]["ladder"])
+
+
+def test_vercel_requirements_match_and_entrypoint_loads():
+    root = Path(__file__).resolve().parents[3]
+    strip = lambda p: [line for line in p.read_text().splitlines() if line and not line.startswith("#")]
+    assert strip(root / "requirements.txt") == strip(root / "apps" / "api" / "requirements.txt")
+    spec = importlib.util.spec_from_file_location("vercel_index", root / "api" / "index.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.app is app
+
+
+def test_dojo_session_survives_a_new_instance():
+    sid = client.post("/api/dojo/start", json={}).json()["session_id"]
+    r = client.post("/api/dojo/reply", json={"session_id": sid, "message": "Our price is 9.80 with 30% advance"})
+    assert r.status_code == 200
+    assert client.post("/api/dojo/reply", json={"session_id": "nope", "message": "hello"}).status_code == 404

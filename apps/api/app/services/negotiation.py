@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import re
 import secrets
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 from pydantic import BaseModel
 
 from app.ai import llm
+from app.db import DojoSession, SessionLocal
 
 PERSONAS = {
     "analytical": "a data-driven procurement manager who asks for cost breakdowns and compares offers carefully",
@@ -41,7 +42,16 @@ class Session:
     rounds: int = 0
 
 
-SESSIONS: dict[str, Session] = {}
+def _save(s: Session) -> None:
+    with SessionLocal() as db:
+        db.merge(DojoSession(id=s.id, data=asdict(s)))
+        db.commit()
+
+
+def _load(session_id: str) -> Session | None:
+    with SessionLocal() as db:
+        row = db.get(DojoSession, session_id[:32])
+        return Session(**row.data) if row else None
 
 
 class Turn(BaseModel):
@@ -69,7 +79,7 @@ def start(walk_away: float, anchor: float, target: float, persona: str = "hard",
         currency=currency,
         buyer_offer=opening,
     )
-    SESSIONS[sid] = s
+    _save(s)
     msg = (
         f"Thank you for your interest. We have other offers from Sialkot and China. Our budget is {currency} {opening:.2f} per piece FOB. "
         f"Can you work with that?"
@@ -104,7 +114,7 @@ TERM_PATTERNS = {
 
 
 def reply(session_id: str, message: str) -> Turn:
-    s = SESSIONS.get(session_id)
+    s = _load(session_id)
     if s is None:
         raise KeyError("Session expired — start a new practice round.")
     if s.done:
@@ -149,6 +159,7 @@ def reply(session_id: str, message: str) -> Turn:
             tip = "Hold your price and justify it: hand stitching, materials, test reports. Trade concessions, don't give them."
         if guard:
             tip = "Go back above your walk-away price — offer better terms (packaging, samples) instead of price."
+    _save(s)
     return Turn(
         session_id=s.id,
         buyer_message=_voice(s, msg),
