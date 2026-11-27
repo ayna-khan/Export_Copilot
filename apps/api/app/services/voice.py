@@ -3,21 +3,64 @@
 Example: "hum football banate hain, mahine mein paanch hazaar, 40 karigar hain, PU aur latex use karte hain"
 Everything returned is AI_SUGGESTED and must be confirmed by the user.
 """
+
 from __future__ import annotations
 
 import re
 
-UNITS = {"ek": 1, "aik": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6, "che": 6, "saat": 7,
-         "aath": 8, "aath": 8, "nau": 9, "das": 10, "bees": 20, "tees": 30, "chalees": 40, "pachas": 50, "pachaas": 50, "saath": 60,
-         "sattar": 70, "assi": 80, "nabbe": 90}
+UNITS = {
+    "ek": 1,
+    "aik": 1,
+    "do": 2,
+    "teen": 3,
+    "char": 4,
+    "chaar": 4,
+    "paanch": 5,
+    "panch": 5,
+    "chhe": 6,
+    "che": 6,
+    "saat": 7,
+    "aath": 8,
+    "nau": 9,
+    "das": 10,
+    "bees": 20,
+    "tees": 30,
+    "chalees": 40,
+    "pachas": 50,
+    "pachaas": 50,
+    "saath": 60,
+    "sattar": 70,
+    "assi": 80,
+    "nabbe": 90,
+}
 MULT = {"sau": 100, "so": 100, "hazaar": 1000, "hazar": 1000, "thousand": 1000, "lakh": 100000, "hundred": 100}
 
-PRODUCTS = {"football": "Footballs", "foot ball": "Footballs", "ball": "Sports balls", "gloves": "Gloves", "dastane": "Gloves",
-            "surgical": "Surgical instruments", "qainchi": "Surgical scissors", "jacket": "Leather jackets"}
-MATERIALS = {"pu": "PU synthetic leather", "pvc": "PVC", "latex": "latex bladder", "butyl": "butyl bladder", "chamra": "leather",
-             "leather": "leather", "steel": "stainless steel"}
-MACHINES = {"press": "cutting press", "printing": "screen printing table", "compressor": "air compressor", "silai machine": "sewing machine",
-            "sewing": "sewing machine"}
+PRODUCTS = {
+    "football": "Footballs",
+    "foot ball": "Footballs",
+    "ball": "Sports balls",
+    "gloves": "Gloves",
+    "dastane": "Gloves",
+    "surgical": "Surgical instruments",
+    "qainchi": "Surgical scissors",
+    "jacket": "Leather jackets",
+}
+MATERIALS = {
+    "pu": "PU synthetic leather",
+    "pvc": "PVC",
+    "latex": "latex bladder",
+    "butyl": "butyl bladder",
+    "chamra": "leather",
+    "leather": "leather",
+    "steel": "stainless steel",
+}
+MACHINES = {
+    "press": "cutting press",
+    "printing": "screen printing table",
+    "compressor": "air compressor",
+    "silai machine": "sewing machine",
+    "sewing": "sewing machine",
+}
 
 
 def words_to_number(text: str) -> int | None:
@@ -56,10 +99,28 @@ def rule_intake(transcript: str) -> dict:
     materials = sorted({v for k, v in MATERIALS.items() if re.search(rf"\b{k}\b", low)})
     machinery = sorted({v for k, v in MACHINES.items() if k in low})
     certs = [c for c in ("ISO 9001", "BSCI", "FIFA") if c.lower().split()[0] in low]
-    rb = (f"You make {product or 'products (not understood)'}"
-          + (f", about {cap:,} per month" if cap else "") + (f", with {workers} workers" if workers else "")
-          + (f", using {', '.join(materials)}" if materials else "") + ". Is this correct?")
-    rb_ur = ("آپ " + (product or "مصنوعات") + " بناتے ہیں" + (f"، مہینے میں تقریباً {cap:,}" if cap else "")
-             + (f"، {workers} کاریگر" if workers else "") + "۔ کیا یہ درست ہے؟")
-    return {"product": product, "monthly_capacity_units": cap, "workers": workers, "materials": materials, "machinery": machinery,
-            "certifications": certs, "readback_en": rb, "readback_ur": rb_ur}
+    rb = (
+        f"You make {product or 'products (not understood)'}"
+        + (f", about {cap:,} per month" if cap else "")
+        + (f", with {workers} workers" if workers else "")
+        + (f", using {', '.join(materials)}" if materials else "")
+        + ". Is this correct?"
+    )
+    rb_ur = (
+        "آپ "
+        + (product or "مصنوعات")
+        + " بناتے ہیں"
+        + (f"، مہینے میں تقریباً {cap:,}" if cap else "")
+        + (f"، {workers} کاریگر" if workers else "")
+        + "۔ کیا یہ درست ہے؟"
+    )
+    return {
+        "product": product,
+        "monthly_capacity_units": cap,
+        "workers": workers,
+        "materials": materials,
+        "machinery": machinery,
+        "certifications": certs,
+        "readback_en": rb,
+        "readback_ur": rb_ur,
+    }

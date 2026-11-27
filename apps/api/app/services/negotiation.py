@@ -5,6 +5,7 @@ the LLM, if available, only rephrases the buyer's message in a persona voice.
 The maker's walk-away price from ReverseQuote is enforced as a guardrail.
 Tips are based on business practice and the specific RFQ, not stereotypes.
 """
+
 from __future__ import annotations
 
 import re
@@ -58,25 +59,48 @@ def start(walk_away: float, anchor: float, target: float, persona: str = "hard",
     # Hidden reserve: buyer will stretch up to ~6% above their stated target (documented assumption).
     reserve = round(target * 1.06, 2)
     opening = round(target * 0.96, 2)
-    s = Session(id=sid, walk_away=walk_away, anchor=anchor, target=target, reserve=reserve, persona=persona if persona in PERSONAS else "hard",
-                currency=currency, buyer_offer=opening)
+    s = Session(
+        id=sid,
+        walk_away=walk_away,
+        anchor=anchor,
+        target=target,
+        reserve=reserve,
+        persona=persona if persona in PERSONAS else "hard",
+        currency=currency,
+        buyer_offer=opening,
+    )
     SESSIONS[sid] = s
-    msg = (f"Thank you for your interest. We have other offers from Sialkot and China. Our budget is {currency} {opening:.2f} per piece FOB. "
-           f"Can you work with that?")
-    return Turn(session_id=sid, buyer_message=_voice(s, msg), buyer_offer=opening, guardrail=None, done=False, scorecard=None,
-                tip=f"Open at your anchor ({currency} {anchor:.2f}) and explain your quality. Never start at your walk-away.")
+    msg = (
+        f"Thank you for your interest. We have other offers from Sialkot and China. Our budget is {currency} {opening:.2f} per piece FOB. "
+        f"Can you work with that?"
+    )
+    return Turn(
+        session_id=sid,
+        buyer_message=_voice(s, msg),
+        buyer_offer=opening,
+        guardrail=None,
+        done=False,
+        scorecard=None,
+        tip=f"Open at your anchor ({currency} {anchor:.2f}) and explain your quality. Never start at your walk-away.",
+    )
 
 
 def _voice(s: Session, msg: str) -> str:
-    out = llm.text(f"Rephrase this buyer message in the voice of {PERSONAS[s.persona]}. Keep every number exactly the same, 2-3 sentences, "
-                   f"no new facts or numbers:\n\n{msg}")
+    out = llm.text(
+        f"Rephrase this buyer message in the voice of {PERSONAS[s.persona]}. Keep every number exactly the same, 2-3 sentences, "
+        f"no new facts or numbers:\n\n{msg}"
+    )
     if out and all(n in out for n in re.findall(r"\d+\.\d{2}", msg)):
         return out
     return msg
 
 
-TERM_PATTERNS = {"advance": r"(?i)(\d{2})\s*%\s*advance", "lc": r"(?i)L/?C", "lead_time": r"(?i)(?:lead time|delivery).{0,20}(?:days|weeks)",
-                 "volume": r"(?i)(?:annual|yearly|per year|repeat)"}
+TERM_PATTERNS = {
+    "advance": r"(?i)(\d{2})\s*%\s*advance",
+    "lc": r"(?i)L/?C",
+    "lead_time": r"(?i)(?:lead time|delivery).{0,20}(?:days|weeks)",
+    "volume": r"(?i)(?:annual|yearly|per year|repeat)",
+}
 
 
 def reply(session_id: str, message: str) -> Turn:
@@ -84,8 +108,15 @@ def reply(session_id: str, message: str) -> Turn:
     if s is None:
         raise KeyError("Session expired — start a new practice round.")
     if s.done:
-        return Turn(session_id=s.id, buyer_message="We already agreed. Thank you!", buyer_offer=s.final_price, guardrail=None, done=True,
-                    scorecard=_score(s), tip=None)
+        return Turn(
+            session_id=s.id,
+            buyer_message="We already agreed. Thank you!",
+            buyer_offer=s.final_price,
+            guardrail=None,
+            done=True,
+            scorecard=_score(s),
+            tip=None,
+        )
     s.rounds += 1
     nums = [float(n) for n in re.findall(r"(?<![\d%])(\d{1,3}(?:\.\d{1,2})?)(?![\d%])", message) if 0.5 <= float(n) <= s.anchor * 3]
     offer = nums[0] if nums else None
@@ -118,8 +149,15 @@ def reply(session_id: str, message: str) -> Turn:
             tip = "Hold your price and justify it: hand stitching, materials, test reports. Trade concessions, don't give them."
         if guard:
             tip = "Go back above your walk-away price — offer better terms (packaging, samples) instead of price."
-    return Turn(session_id=s.id, buyer_message=_voice(s, msg), buyer_offer=s.buyer_offer, guardrail=guard, done=s.done,
-                scorecard=_score(s) if s.done else None, tip=tip)
+    return Turn(
+        session_id=s.id,
+        buyer_message=_voice(s, msg),
+        buyer_offer=s.buyer_offer,
+        guardrail=guard,
+        done=s.done,
+        scorecard=_score(s) if s.done else None,
+        tip=tip,
+    )
 
 
 def _score(s: Session) -> dict:
@@ -129,9 +167,22 @@ def _score(s: Session) -> dict:
     conc_penalty = min(0.3, 0.06 * len(s.concessions))
     terms_bonus = min(0.2, 0.07 * len(s.terms_secured))
     total = round(max(0.0, min(1.0, 0.7 * price_score + terms_bonus + 0.1 - conc_penalty)) * 100)
-    return {"final_price": fp, "walk_away": s.walk_away, "anchor": s.anchor, "buyer_reserve_revealed": s.reserve,
-            "price_score": round(price_score * 100), "concessions": s.concessions, "terms_secured": s.terms_secured,
-            "rounds": s.rounds, "total": total, "below_walk_away": fp < s.walk_away,
-            "feedback": ("Excellent — you stayed well above your floor." if price_score > 0.6 else
-                         "Good deal, but you left money on the table — the buyer could have paid more." if fp >= s.walk_away else
-                         "You agreed below your walk-away price. Next time trade terms instead of price.")}
+    return {
+        "final_price": fp,
+        "walk_away": s.walk_away,
+        "anchor": s.anchor,
+        "buyer_reserve_revealed": s.reserve,
+        "price_score": round(price_score * 100),
+        "concessions": s.concessions,
+        "terms_secured": s.terms_secured,
+        "rounds": s.rounds,
+        "total": total,
+        "below_walk_away": fp < s.walk_away,
+        "feedback": (
+            "Excellent — you stayed well above your floor."
+            if price_score > 0.6
+            else "Good deal, but you left money on the table — the buyer could have paid more."
+            if fp >= s.walk_away
+            else "You agreed below your walk-away price. Next time trade terms instead of price."
+        ),
+    }

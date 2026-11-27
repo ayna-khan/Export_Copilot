@@ -8,6 +8,7 @@
   MISSING / EXPIRED / EXPIRING_SOON.
 * Dependency graph (nodes + edges) for the UI.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -19,9 +20,28 @@ from engines.matching import lexical_similarity
 
 EU = {"DE", "NL", "FR", "SE", "PL", "ES", "IT", "BE", "AT", "DK", "FI", "IE", "PT"}
 REGION = {**{c: "EU" for c in EU}, "GB": "UK", "US": "US"}
-COUNTRY_TO_CODE = {"germany": "DE", "netherlands": "NL", "france": "FR", "sweden": "SE", "poland": "PL", "spain": "ES", "italy": "IT",
-                   "united kingdom": "GB", "uk": "GB", "england": "GB", "usa": "US", "united states": "US", "uae": "AE", "dubai": "AE",
-                   "hamburg": "DE", "rotterdam": "NL", "london": "GB", "japan": "JP", "australia": "AU", "saudi arabia": "SA"}
+COUNTRY_TO_CODE = {
+    "germany": "DE",
+    "netherlands": "NL",
+    "france": "FR",
+    "sweden": "SE",
+    "poland": "PL",
+    "spain": "ES",
+    "italy": "IT",
+    "united kingdom": "GB",
+    "uk": "GB",
+    "england": "GB",
+    "usa": "US",
+    "united states": "US",
+    "uae": "AE",
+    "dubai": "AE",
+    "hamburg": "DE",
+    "rotterdam": "NL",
+    "london": "GB",
+    "japan": "JP",
+    "australia": "AU",
+    "saudi arabia": "SA",
+}
 
 # map rule ids to certificate codes used on factory profiles / RFQs
 RULE_TO_CERT = {"iso9001": "ISO9001", "social-audit": "BSCI", "fifa-quality": "FIFA_QUALITY", "iso13485": "ISO13485", "eu-mdr": "CE_MDR"}
@@ -76,21 +96,31 @@ def market_code(name_or_code: str | None) -> str:
 
 def hs_candidates(product_text: str, k: int = 3) -> list[HsCandidate]:
     codes = seeds.hs_codes()["codes"]
-    scored = sorted(((lexical_similarity(product_text, c["keywords"] + " " + c["description"]), c) for c in codes),
-                    key=lambda t: t[0], reverse=True)[:k]
+    scored = sorted(
+        ((lexical_similarity(product_text, c["keywords"] + " " + c["description"]), c) for c in codes), key=lambda t: t[0], reverse=True
+    )[:k]
     # Confidence = raw text similarity (0-1), not normalised across candidates, so it never overstates certainty.
     return [HsCandidate(code=c["code"], description=c["description"], confidence=round(min(s, 0.95), 2)) for s, c in scored]
 
 
-def analyse(product_family: str, product_text: str, market: str, factory_certs: list[dict], required_by_buyer: list[str] | None = None,
-            today: date | None = None) -> ComplianceResult:
+def analyse(
+    product_family: str,
+    product_text: str,
+    market: str,
+    factory_certs: list[dict],
+    required_by_buyer: list[str] | None = None,
+    today: date | None = None,
+) -> ComplianceResult:
     today = today or date.today()
     code = market_code(market)
     region = REGION.get(code, "OTHER")
     meta = seeds.compliance_rules()["_meta"]
     stale_days = meta.get("stale_after_days", 180)
-    rules = [r for r in seeds.compliance_rules()["rules"]
-             if product_family in r["product_families"] and (region in r["markets"] or "ANY" in r["markets"])]
+    rules = [
+        r
+        for r in seeds.compliance_rules()["rules"]
+        if product_family in r["product_families"] and (region in r["markets"] or "ANY" in r["markets"])
+    ]
     # include rules pulled in by dependencies
     by_id = {r["id"]: r for r in seeds.compliance_rules()["rules"]}
     ids = {r["id"] for r in rules}
@@ -132,7 +162,10 @@ def analyse(product_family: str, product_text: str, market: str, factory_certs: 
         else:
             fresh = "VERIFIED_RECENTLY"
         blocks = (cert is not None and cert in buyer_req and status in {"MISSING", "EXPIRED"}) or (
-            r["type"] in {"regulation", "registration"} and status == "MISSING" and r["id"] in {"eu-mdr", "fda-registration", "uk-mdr", "eu-authorised-rep"})
+            r["type"] in {"regulation", "registration"}
+            and status == "MISSING"
+            and r["id"] in {"eu-mdr", "fda-registration", "uk-mdr", "eu-authorised-rep"}
+        )
         action = {
             "VERIFIED": "Keep the certificate on file and track its expiry.",
             "SELF_DECLARED": "Upload the certificate so it can be shown as verified evidence.",
@@ -141,16 +174,41 @@ def analyse(product_family: str, product_text: str, market: str, factory_certs: 
             "BUYER_HANDLES": "Confirm with the buyer that they act as importer/responsible operator; supply the data they need.",
             "MISSING": f"Arrange: {r['requirement']}." + (f" Typically {r['est_days']} days." if r.get("est_days") else ""),
         }[status]
-        items.append(ComplianceItem(id=r["id"], requirement=r["requirement"], type=r["type"], text=r["text"], status=status,
-                                    source_title=r.get("source_title"), source_url=r.get("source_url"), last_verified=lv, freshness=fresh,
-                                    who=r.get("who_usually_handles"), est_cost_pkr=r.get("est_cost_pkr"), est_days=r.get("est_days"),
-                                    estimate_provenance=r.get("estimate_provenance"), next_action=action, blocks_deal=blocks,
-                                    depends_on=[d for d in r.get("depends_on", []) if d in ids]))
+        items.append(
+            ComplianceItem(
+                id=r["id"],
+                requirement=r["requirement"],
+                type=r["type"],
+                text=r["text"],
+                status=status,
+                source_title=r.get("source_title"),
+                source_url=r.get("source_url"),
+                last_verified=lv,
+                freshness=fresh,
+                who=r.get("who_usually_handles"),
+                est_cost_pkr=r.get("est_cost_pkr"),
+                est_days=r.get("est_days"),
+                estimate_provenance=r.get("estimate_provenance"),
+                next_action=action,
+                blocks_deal=blocks,
+                depends_on=[d for d in r.get("depends_on", []) if d in ids],
+            )
+        )
     nodes = [{"id": i.id, "label": i.requirement, "status": i.status, "type": i.type} for i in items]
     edges = [{"from": d, "to": i.id} for i in items for d in i.depends_on]
     gaps = sum(1 for i in items if i.status in {"MISSING", "EXPIRED"})
     blocking = [i.requirement for i in items if i.blocks_deal]
-    summary = (f"{gaps} gap(s) for {product_family} to {code}." + (f" Blocking this deal: {', '.join(blocking)}." if blocking else " None block this deal outright."))
-    return ComplianceResult(product_family=product_family, market=code, region=region, hs_candidates=hs_candidates(product_text),
-                            items=items, graph={"nodes": nodes, "edges": edges}, gaps=gaps, summary=summary,
-                            disclaimer="Decision support, not legal or customs advice. Confirm requirements with a customs broker, the relevant authority or your chamber of commerce.")
+    summary = f"{gaps} gap(s) for {product_family} to {code}." + (
+        f" Blocking this deal: {', '.join(blocking)}." if blocking else " None block this deal outright."
+    )
+    return ComplianceResult(
+        product_family=product_family,
+        market=code,
+        region=region,
+        hs_candidates=hs_candidates(product_text),
+        items=items,
+        graph={"nodes": nodes, "edges": edges},
+        gaps=gaps,
+        summary=summary,
+        disclaimer="Decision support, not legal or customs advice. Confirm requirements with a customs broker, the relevant authority or your chamber of commerce.",
+    )

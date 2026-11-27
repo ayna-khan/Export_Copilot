@@ -10,13 +10,20 @@ from engines.reversequote import BalanceTerms, BomLine, Incoterm, LabourStage, Q
 
 def base(**kw):
     data = dict(
-        product="Hand-stitched match football", quantity=5000, target_price=D("9.50"),
-        fx_pkr_per_unit_currency=D("280"), incoterm=Incoterm.FOB,
-        bom=[BomLine(name="PU panels", qty_per_unit=D("32"), unit_price_pkr=D("12")),
-             BomLine(name="Latex bladder", qty_per_unit=D("1"), unit_price_pkr=D("320"))],
+        product="Hand-stitched match football",
+        quantity=5000,
+        target_price=D("9.50"),
+        fx_pkr_per_unit_currency=D("280"),
+        incoterm=Incoterm.FOB,
+        bom=[
+            BomLine(name="PU panels", qty_per_unit=D("32"), unit_price_pkr=D("12")),
+            BomLine(name="Latex bladder", qty_per_unit=D("1"), unit_price_pkr=D("320")),
+        ],
         labour=[LabourStage(name="Stitching", minutes_per_unit=D("90"), wage_pkr_per_minute=D("3"))],
-        packaging_pkr_per_unit=D("35"), inland_freight_pkr_per_shipment=D("60000"),
-        export_docs_pkr_per_shipment=D("40000"), tooling_setup_pkr_per_order=D("50000"),
+        packaging_pkr_per_unit=D("35"),
+        inland_freight_pkr_per_shipment=D("60000"),
+        export_docs_pkr_per_shipment=D("40000"),
+        tooling_setup_pkr_per_order=D("50000"),
     )
     data.update(kw)
     return QuoteInputs(**data)
@@ -97,8 +104,10 @@ money = st.decimals(min_value="0", max_value="500", places=2, allow_nan=False, a
 def test_property_higher_cost_never_raises_margin(extra_mat, extra_pack, extra_fixed):
     a = base()
     b = base(
-        bom=[BomLine(name="PU panels", qty_per_unit=D("32"), unit_price_pkr=D("12") + extra_mat),
-             BomLine(name="Latex bladder", qty_per_unit=D("1"), unit_price_pkr=D("320"))],
+        bom=[
+            BomLine(name="PU panels", qty_per_unit=D("32"), unit_price_pkr=D("12") + extra_mat),
+            BomLine(name="Latex bladder", qty_per_unit=D("1"), unit_price_pkr=D("320")),
+        ],
         packaging_pkr_per_unit=D("35") + extra_pack,
         tooling_setup_pkr_per_order=D("50000") + extra_fixed,
     )

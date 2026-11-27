@@ -1,14 +1,26 @@
 from engines.alliance import AllianceRequest, PartnerFactory, solve, solve_greedy
 
 F = [
-    PartnerFactory(id="a", name="A", stage_capacity={"cutting": 10000, "stitching": 4000},
-                   stage_cost_usd={"cutting": 0.5, "stitching": 3.0}, moq=1000, lead_time_days=20, certifications=["ISO 9001"]),
-    PartnerFactory(id="b", name="B", stage_capacity={"stitching": 6000}, stage_cost_usd={"stitching": 3.2}, moq=1000,
-                   lead_time_days=25),
-    PartnerFactory(id="c", name="C", stage_capacity={"stitching": 8000, "testing": 20000},
-                   stage_cost_usd={"stitching": 3.5, "testing": 0.2}, moq=2000, lead_time_days=30, certifications=["ISO 9001"]),
-    PartnerFactory(id="slow", name="Slow", stage_capacity={"stitching": 50000}, stage_cost_usd={"stitching": 1.0},
-                   lead_time_days=200),
+    PartnerFactory(
+        id="a",
+        name="A",
+        stage_capacity={"cutting": 10000, "stitching": 4000},
+        stage_cost_usd={"cutting": 0.5, "stitching": 3.0},
+        moq=1000,
+        lead_time_days=20,
+        certifications=["ISO 9001"],
+    ),
+    PartnerFactory(id="b", name="B", stage_capacity={"stitching": 6000}, stage_cost_usd={"stitching": 3.2}, moq=1000, lead_time_days=25),
+    PartnerFactory(
+        id="c",
+        name="C",
+        stage_capacity={"stitching": 8000, "testing": 20000},
+        stage_cost_usd={"stitching": 3.5, "testing": 0.2},
+        moq=2000,
+        lead_time_days=30,
+        certifications=["ISO 9001"],
+    ),
+    PartnerFactory(id="slow", name="Slow", stage_capacity={"stitching": 50000}, stage_cost_usd={"stitching": 1.0}, lead_time_days=200),
 ]
 REQ = AllianceRequest(quantity=20000, stages=["cutting", "stitching", "testing"], months_available=2, deadline_days=90)
 

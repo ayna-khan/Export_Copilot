@@ -3,9 +3,10 @@
 SQLite locally, Postgres in production (DATABASE_URL). Every query on user
 data filters by the authenticated user's id (row-level isolation).
 """
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
@@ -18,7 +19,7 @@ class Base(DeclarativeBase):
 
 
 def now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class User(Base):

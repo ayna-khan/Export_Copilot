@@ -11,6 +11,7 @@ source span it came from. Two extractors:
 
 Everything extracted is AI_SUGGESTED until the user confirms it.
 """
+
 from __future__ import annotations
 
 import re
@@ -53,9 +54,11 @@ PRODUCT_FAMILIES = [
     ("leather goods", r"\bleather\b"),
 ]
 
-FOOTBALL_STAGES = {"hand": ["panel cutting", "screen printing", "hand stitching", "inflation testing", "packing"],
-                   "thermo": ["panel cutting", "screen printing", "thermal bonding", "inflation testing", "packing"],
-                   "machine": ["panel cutting", "screen printing", "machine stitching", "inflation testing", "packing"]}
+FOOTBALL_STAGES = {
+    "hand": ["panel cutting", "screen printing", "hand stitching", "inflation testing", "packing"],
+    "thermo": ["panel cutting", "screen printing", "thermal bonding", "inflation testing", "packing"],
+    "machine": ["panel cutting", "screen printing", "machine stitching", "inflation testing", "packing"],
+}
 
 
 class Span(BaseModel):
@@ -94,11 +97,23 @@ class RfqParse(BaseModel):
 
 
 LABELS = {
-    "product": "Product", "size": "Size", "material": "Material / specs", "quantity": "Quantity",
-    "annual_volume": "Annual volume", "packaging": "Packaging", "labeling": "Printing / labeling",
-    "certifications": "Certifications requested", "incoterm": "Incoterm", "incoterm_place": "Incoterm place",
-    "destination": "Destination", "deadline": "Deadline", "payment_terms": "Payment terms",
-    "advance_pct": "Advance %", "balance_terms": "Balance terms", "target_price": "Target price", "currency": "Currency",
+    "product": "Product",
+    "size": "Size",
+    "material": "Material / specs",
+    "quantity": "Quantity",
+    "annual_volume": "Annual volume",
+    "packaging": "Packaging",
+    "labeling": "Printing / labeling",
+    "certifications": "Certifications requested",
+    "incoterm": "Incoterm",
+    "incoterm_place": "Incoterm place",
+    "destination": "Destination",
+    "deadline": "Deadline",
+    "payment_terms": "Payment terms",
+    "advance_pct": "Advance %",
+    "balance_terms": "Balance terms",
+    "target_price": "Target price",
+    "currency": "Currency",
 }
 
 
@@ -151,7 +166,7 @@ def rule_extract(text: str, today: date | None = None) -> dict[str, ExtractedFie
         val = re.sub(r"(?i)^(?:re:\s*)?(?:RFQ|RFP|inquiry|enquiry)\s*[–—:\-]\s*", "", m.group(1).strip())
         put("product", val, span=_span(m, 1), conf=0.85)
     else:
-        for fam, pat in PRODUCT_FAMILIES:
+        for _fam, pat in PRODUCT_FAMILIES:
             if m := re.search(pat, text, re.I):
                 # take a short window around the match as the product phrase
                 put("product", m.group(0), span=_span(m), conf=0.5)
@@ -225,9 +240,14 @@ def rule_extract(text: str, today: date | None = None) -> dict[str, ExtractedFie
     if m := re.search(r"(?i)(\d{1,3})\s*%\s*(?:advance|deposit|upfront|T/T in advance)", text):
         put("advance_pct", m.group(0), normalized=float(m.group(1)) / 100, span=_span(m), conf=0.9)
     bal = None
-    for pat, norm in [(r"(?i)L/?C\s+at\s+sight", "LC_AT_SIGHT"), (r"(?i)against\s+(?:a\s+)?copy\s+of\s+(?:the\s+)?B/?L", "CAD"),
-                      (r"(?i)cash\s+against\s+documents|\bCAD\b|\bD/P\b", "CAD"), (r"(?i)net\s*30|30\s+days", "NET_30"),
-                      (r"(?i)net\s*60|60\s+days\s+(?:after|from)", "NET_60"), (r"(?i)net\s*90|90\s+days", "NET_90")]:
+    for pat, norm in [
+        (r"(?i)L/?C\s+at\s+sight", "LC_AT_SIGHT"),
+        (r"(?i)against\s+(?:a\s+)?copy\s+of\s+(?:the\s+)?B/?L", "CAD"),
+        (r"(?i)cash\s+against\s+documents|\bCAD\b|\bD/P\b", "CAD"),
+        (r"(?i)net\s*30|30\s+days", "NET_30"),
+        (r"(?i)net\s*60|60\s+days\s+(?:after|from)", "NET_60"),
+        (r"(?i)net\s*90|90\s+days", "NET_90"),
+    ]:
         if m := re.search(pat, text):
             bal = (m, norm)
             break
@@ -236,7 +256,7 @@ def rule_extract(text: str, today: date | None = None) -> dict[str, ExtractedFie
 
     price_m = None
     for m in re.finditer(r"(?i)(USD|US\$|\$|EUR|€|GBP|£)\s?(\d+(?:\.\d{1,2})?)", text):
-        window = text[max(0, m.start() - 40): m.end() + 20].lower()
+        window = text[max(0, m.start() - 40) : m.end() + 20].lower()
         if "price" in window or "target" in window or "per piece" in window or "/pc" in window or "per pc" in window:
             price_m = m
             break
@@ -277,8 +297,19 @@ def llm_extract(text: str, rules: dict[str, ExtractedField], bad: list[Suspiciou
     if res is None:
         return None
     out = dict(rules)
-    for key in ["product", "size", "material", "quantity", "packaging", "labeling", "incoterm", "destination", "deadline",
-                "payment_terms", "target_price"]:
+    for key in [
+        "product",
+        "size",
+        "material",
+        "quantity",
+        "packaging",
+        "labeling",
+        "incoterm",
+        "destination",
+        "deadline",
+        "payment_terms",
+        "target_price",
+    ]:
         lf: _LlmField = getattr(res, key)
         if not lf.value or not lf.exact_source_quote:
             continue
@@ -296,14 +327,28 @@ def llm_extract(text: str, rules: dict[str, ExtractedField], bad: list[Suspiciou
             if not nums:
                 continue
             n = _num(nums[0])
-            out[key] = ExtractedField(key=key, label=LABELS[key], value=lf.value, span=span, confidence=0.7, extractor="claude",
-                                      normalized=int(n) if key == "quantity" and n else n)
+            out[key] = ExtractedField(
+                key=key,
+                label=LABELS[key],
+                value=lf.value,
+                span=span,
+                confidence=0.7,
+                extractor="claude",
+                normalized=int(n) if key == "quantity" and n else n,
+            )
             continue
         if key in out and out[key].confidence >= 0.85:
             continue  # strong rule match wins
         prev = out.get(key)
-        out[key] = ExtractedField(key=key, label=LABELS[key], value=lf.value, span=span, confidence=0.75, extractor="claude",
-                                  normalized=prev.normalized if prev else None)
+        out[key] = ExtractedField(
+            key=key,
+            label=LABELS[key],
+            value=lf.value,
+            span=span,
+            confidence=0.75,
+            extractor="claude",
+            normalized=prev.normalized if prev else None,
+        )
     return out
 
 
@@ -356,18 +401,32 @@ def parse(text: str, today: date | None = None, use_llm: bool = True) -> RfqPars
         stages = FOOTBALL_STAGES[kind]
         if "labeling" not in fields and "print" not in low and "logo" not in low:
             stages = [s for s in stages if s != "screen printing"]
-    certs = list(fields["certifications"].normalized) if "certifications" in fields and isinstance(fields["certifications"].normalized, list) else []
+    certs = (
+        list(fields["certifications"].normalized)
+        if "certifications" in fields and isinstance(fields["certifications"].normalized, list)
+        else []
+    )
     # "X or Y" social audits are alternatives: keep one requirement
     if "BSCI" in certs and "SMETA" in certs:
         certs.remove("SMETA")
     optional = []
     for code in list(certs):
         m = re.search(CERT_KEYWORDS[code], text, flags=re.I if code not in ("CE_MDR", "REACH", "FDA") else 0)
-        if m and re.search(r"(?i)(?:is a plus|preferred|nice to have|optional|advantage)", text[m.end(): m.end() + 40]):
+        if m and re.search(r"(?i)(?:is a plus|preferred|nice to have|optional|advantage)", text[m.end() : m.end() + 40]):
             certs.remove(code)
             optional.append(code)
     days = None
     if "deadline" in fields and fields["deadline"].normalized:
         days = (date.fromisoformat(str(fields["deadline"].normalized)) - today).days
-    return RfqParse(fields=fields, missing_questions=missing_questions(fields), suspicious=bad, product_family=fam,
-                    required_stages=stages, required_certifications=certs, optional_certifications=optional, days_until_deadline=days, extractor_used=used, notes=notes)
+    return RfqParse(
+        fields=fields,
+        missing_questions=missing_questions(fields),
+        suspicious=bad,
+        product_family=fam,
+        required_stages=stages,
+        required_certifications=certs,
+        optional_certifications=optional,
+        days_until_deadline=days,
+        extractor_used=used,
+        notes=notes,
+    )

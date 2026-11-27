@@ -14,6 +14,7 @@ Objective: min Σ cost[f,s]·x[f,s] + coordination_penalty · Σ y[f]
            + handoff_penalty · (stages split across >1 factory)
 Falls back to a greedy allocator if CP-SAT is unavailable or times out.
 """
+
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
@@ -77,8 +78,9 @@ def _eligible(f: PartnerFactory, s: str, req: AllianceRequest) -> bool:
     return need <= {c.lower() for c in f.certifications}
 
 
-def _summarise(req: AllianceRequest, factories: list[PartnerFactory], alloc: dict[tuple[str, str], int],
-               solver: str, status: str) -> AllianceResult:
+def _summarise(
+    req: AllianceRequest, factories: list[PartnerFactory], alloc: dict[tuple[str, str], int], solver: str, status: str
+) -> AllianceResult:
     by_id = {f.id: f for f in factories}
     rows = []
     for (fid, s), u in sorted(alloc.items()):
@@ -101,8 +103,13 @@ def _summarise(req: AllianceRequest, factories: list[PartnerFactory], alloc: dic
         makers = [r for r in rows if r.stage == s]
         if len(makers) == 1:
             # SPOF if no other eligible factory could take over this stage alone
-            others = [f for f in factories if f.id != makers[0].factory_id and _eligible(f, s, req)
-                      and f.stage_capacity.get(s, 0) * req.months_available >= req.quantity]
+            others = [
+                f
+                for f in factories
+                if f.id != makers[0].factory_id
+                and _eligible(f, s, req)
+                and f.stage_capacity.get(s, 0) * req.months_available >= req.quantity
+            ]
             if not others:
                 spof.append(f"{s} depends entirely on {makers[0].factory_name} — no backup factory has enough capacity.")
     share = {p: round(sum(r.cost_usd for r in rows if r.factory_id == p) / production, 4) if production else 0 for p in partners}
@@ -112,16 +119,39 @@ def _summarise(req: AllianceRequest, factories: list[PartnerFactory], alloc: dic
         joint = round(req.target_price_usd, 2)
         if cpu > req.target_price_usd:
             notes.append(f"Joint cost {cpu:.2f} USD/unit exceeds the target {req.target_price_usd:.2f} — negotiate or drop a partner.")
-    return AllianceResult(feasible=True, solver=solver, status=status, partners=partners, allocations=rows,
-                          total_cost_usd=round(total, 2), cost_per_unit_usd=round(cpu, 4), coordination_cost_usd=round(coord, 2),
-                          joint_quote_per_unit_usd=joint, bottlenecks=bottlenecks, single_points_of_failure=spof,
-                          payment_split=share, notes=notes)
+    return AllianceResult(
+        feasible=True,
+        solver=solver,
+        status=status,
+        partners=partners,
+        allocations=rows,
+        total_cost_usd=round(total, 2),
+        cost_per_unit_usd=round(cpu, 4),
+        coordination_cost_usd=round(coord, 2),
+        joint_quote_per_unit_usd=joint,
+        bottlenecks=bottlenecks,
+        single_points_of_failure=spof,
+        payment_split=share,
+        notes=notes,
+    )
 
 
 def _infeasible(solver: str, reason: str) -> AllianceResult:
-    return AllianceResult(feasible=False, solver=solver, status="INFEASIBLE", partners=[], allocations=[], total_cost_usd=0,
-                          cost_per_unit_usd=0, coordination_cost_usd=0, joint_quote_per_unit_usd=None, bottlenecks=[],
-                          single_points_of_failure=[], payment_split={}, notes=[reason])
+    return AllianceResult(
+        feasible=False,
+        solver=solver,
+        status="INFEASIBLE",
+        partners=[],
+        allocations=[],
+        total_cost_usd=0,
+        cost_per_unit_usd=0,
+        coordination_cost_usd=0,
+        joint_quote_per_unit_usd=None,
+        bottlenecks=[],
+        single_points_of_failure=[],
+        payment_split={},
+        notes=[reason],
+    )
 
 
 def solve_greedy(req: AllianceRequest, factories: list[PartnerFactory]) -> AllianceResult:
@@ -196,5 +226,7 @@ def solve(req: AllianceRequest, factories: list[PartnerFactory]) -> AllianceResu
         alloc = {k: int(solver.Value(v)) for k, v in x.items()}
         return _summarise(req, factories, alloc, "cp-sat", "OPTIMAL" if st == cp_model.OPTIMAL else "FEASIBLE")
     if st == cp_model.INFEASIBLE:
-        return _infeasible("cp-sat", "No combination of partners can meet quantity, capacity, MOQ, lead time and certification constraints.")
+        return _infeasible(
+            "cp-sat", "No combination of partners can meet quantity, capacity, MOQ, lead time and certification constraints."
+        )
     return solve_greedy(req, factories)  # timeout/unknown → fallback

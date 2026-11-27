@@ -22,6 +22,8 @@ Every package, API, model, dataset and font used by Export Copilot. Updated as w
 | arabic-reshaper / python-bidi | 3.0.0 / 0.6.3 | Urdu shaping & RTL in PDFs | MIT / LGPL-3.0 |
 | qrcode | 8.0 | QR codes for Export Passport verification (generated server-side) | BSD |
 | pytest / hypothesis / httpx | 8.3.4 / 6.122.3 / 0.28.1 | Unit, property-based and API tests | MIT / MPL-2.0 / BSD |
+| Ruff | 0.8.4 | Python linter + formatter (CI) | MIT |
+| Pillow | (ReportLab dependency) | Generates the spike test image | HPND |
 
 ## External APIs & models
 
@@ -39,7 +41,7 @@ See `docs/DATA_SOURCES.md`. Demo buyers, partner factories and market scores are
 | Name | Purpose | Licence |
 |---|---|---|
 | Plus Jakarta Sans (Google Fonts) | Latin UI | OFL-1.1 |
-| Noto Naskh Arabic (Google Fonts) | Urdu UI & PDFs | OFL-1.1 |
+| Noto Naskh Arabic (Google Fonts for web; TTF from github.com/notofonts embedded in PDFs at `apps/api/assets/fonts`, licence file included) | Urdu UI & PDFs | OFL-1.1 |
 
 ## Frontend — `apps/web/package.json` (exact versions pinned)
 
@@ -57,6 +59,9 @@ See `docs/DATA_SOURCES.md`. Demo buyers, partner factories and market scores are
 | Playwright | 1.49.0 | End-to-end test of the demo path | Apache-2.0 |
 | psycopg (binary) | 3.2.3 | Postgres driver (production) | LGPL-3.0 |
 | email-validator | 2.2.0 | Email validation for sign-up | Unlicense |
+
+## CI
+GitHub Actions (`.github/workflows/ci.yml`): actions/checkout@v4, actions/setup-python@v5, actions/setup-node@v4. It runs ruff, pytest, ESLint, the TypeScript build and Playwright e2e.
 
 ## Hosting (planned)
 Vercel (frontend), Render (API + Postgres free tier). No analytics or tracking scripts are included.

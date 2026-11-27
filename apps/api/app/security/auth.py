@@ -1,11 +1,12 @@
 """Auth: argon2 password hashing + short-lived JWT; signed share links; rate limiting."""
+
 from __future__ import annotations
 
 import hashlib
 import hmac
 import time
 from collections import defaultdict, deque
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from argon2 import PasswordHasher
@@ -33,7 +34,7 @@ def verify_password(pw: str, h: str) -> bool:
 
 
 def make_token(user_id: int) -> str:
-    exp = datetime.now(timezone.utc) + timedelta(minutes=settings().jwt_expire_minutes)
+    exp = datetime.now(UTC) + timedelta(minutes=settings().jwt_expire_minutes)
     return jwt.encode({"sub": str(user_id), "exp": exp}, settings().jwt_secret, algorithm="HS256")
 
 
@@ -74,4 +75,5 @@ def rate_limit(limit: int = 60, window_s: int = 60):
         if len(q) >= limit:
             raise HTTPException(429, "Too many requests — please wait a minute.")
         q.append(nowt)
+
     return dep

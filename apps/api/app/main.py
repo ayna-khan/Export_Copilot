@@ -1,12 +1,12 @@
 """Export Copilot API."""
+
 from __future__ import annotations
 
 import json
-from contextlib import asynccontextmanager
 import logging
 import secrets
-import time
-from datetime import date, datetime, timedelta, timezone
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -29,6 +29,8 @@ from app.services.rfq import parse
 from engines import alliance, cert_roi, matching, reversequote, simulator
 
 log = logging.getLogger("export_copilot")
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
@@ -36,8 +38,13 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Export Copilot API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=settings().cors_origins, allow_credentials=False,
-                   allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings().cors_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 
 @app.exception_handler(Exception)
@@ -62,16 +69,24 @@ RL = Depends(rate_limit(120, 60))
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "llm": "enabled" if settings().llm_enabled else "fallback (rule-based)", "model": settings().llm_model if settings().llm_enabled else None,
-            "time": datetime.now(timezone.utc).isoformat()}
+    return {
+        "status": "ok",
+        "llm": "enabled" if settings().llm_enabled else "fallback (rule-based)",
+        "model": settings().llm_model if settings().llm_enabled else None,
+        "time": datetime.now(UTC).isoformat(),
+    }
 
 
 # ---------- Demo data ----------
 @app.get("/api/demo")
 def demo() -> dict:
     f = seeds.factory()
-    return {"factory": f, "rfqs": seeds.rfqs(), "partners_meta": seeds.load("partner_factories")["_meta"],
-            "banner": "Demo data: the factory, buyers, partners and market scores are SIMULATED."}
+    return {
+        "factory": f,
+        "rfqs": seeds.rfqs(),
+        "partners_meta": seeds.load("partner_factories")["_meta"],
+        "banner": "Demo data: the factory, buyers, partners and market scores are SIMULATED.",
+    }
 
 
 # ---------- Export DNA & markets ----------
@@ -95,15 +110,29 @@ def buyers(body: Weights) -> dict:
     cap = f["capability"]
     rfq = parse(seeds.rfq("rfq-nordfeld")["text"], use_llm=False)
     floor = float(reversequote.evaluate(pipeline.quote_inputs(rfq, f)).walk_away_price)
-    maker = matching.MakerProfile(product_description=cap["product_description"], monthly_capacity_units=cap["monthly_capacity_units"],
-                                  certifications=[c["code"] for c in cap["certifications"]], floor_price_usd=floor)
+    maker = matching.MakerProfile(
+        product_description=cap["product_description"],
+        monthly_capacity_units=cap["monthly_capacity_units"],
+        certifications=[c["code"] for c in cap["certifications"]],
+        floor_price_usd=floor,
+    )
     bs = seeds.buyer_signals()
     needs = [matching.BuyerNeed(**{k: s.get(k) for k in matching.BuyerNeed.model_fields if k in s}) for s in bs["signals"]]
     ranked = matching.rank(maker, needs, body.weights)
     by_id = {s["id"]: s for s in bs["signals"]}
-    return {"provenance": bs["_meta"]["provenance"], "floor_price_usd": floor, "weights": matching.DEFAULT_WEIGHTS | (body.weights or {}),
-            "matches": [{"signal": by_id[r.buyer_id], "match": r.model_dump(), "outreach": generate.outreach_email(f, by_id[r.buyer_id], r.model_dump())}
-                        for r in ranked]}
+    return {
+        "provenance": bs["_meta"]["provenance"],
+        "floor_price_usd": floor,
+        "weights": matching.DEFAULT_WEIGHTS | (body.weights or {}),
+        "matches": [
+            {
+                "signal": by_id[r.buyer_id],
+                "match": r.model_dump(),
+                "outreach": generate.outreach_email(f, by_id[r.buyer_id], r.model_dump()),
+            }
+            for r in ranked
+        ],
+    }
 
 
 # ---------- RFQ ----------
@@ -122,19 +151,39 @@ def rfq_parse(body: RfqIn) -> dict:
     cap = seeds.factory()["capability"]
     dest = p.fields["destination"].value if "destination" in p.fields else None
     feas = feasibility.check(
-        feasibility.FactoryCapability(monthly_capacity_units=cap["monthly_capacity_units"], committed_units_per_month=cap["committed_units_per_month"],
-                                      process_stages=cap["process_stages"], materials_available=cap["materials_available"],
-                                      certifications=[c["code"] for c in cap["certifications"]], lead_time_days_min=cap["lead_time_days_min"]),
-        feasibility.OrderRequirement(quantity=int(qty or 1000), days_until_deadline=p.days_until_deadline, required_stages=p.required_stages,
-                                     required_certifications=p.required_certifications,
-                                     transit_days=pipeline.TRANSIT_DAYS.get(compliance.market_code(dest), 28)))
+        feasibility.FactoryCapability(
+            monthly_capacity_units=cap["monthly_capacity_units"],
+            committed_units_per_month=cap["committed_units_per_month"],
+            process_stages=cap["process_stages"],
+            materials_available=cap["materials_available"],
+            certifications=[c["code"] for c in cap["certifications"]],
+            lead_time_days_min=cap["lead_time_days_min"],
+        ),
+        feasibility.OrderRequirement(
+            quantity=int(qty or 1000),
+            days_until_deadline=p.days_until_deadline,
+            required_stages=p.required_stages,
+            required_certifications=p.required_certifications,
+            transit_days=pipeline.TRANSIT_DAYS.get(compliance.market_code(dest), 28),
+        ),
+    )
     qi = pipeline.quote_inputs(p)
     q = reversequote.evaluate(qi)
     extra_cost = None
-    return {"parse": p.model_dump(), "trust": t.model_dump(), "feasibility": feas.model_dump(),
-            "quote_preview": {"margin_pct": str(q.margin_pct), "verdict": q.verdict, "walk_away": str(q.walk_away_price),
-                              "break_even": str(q.break_even_price), "currency": q.currency, "target_assumed": "target_price" not in p.fields},
-            "extra_production_cost": extra_cost}
+    return {
+        "parse": p.model_dump(),
+        "trust": t.model_dump(),
+        "feasibility": feas.model_dump(),
+        "quote_preview": {
+            "margin_pct": str(q.margin_pct),
+            "verdict": q.verdict,
+            "walk_away": str(q.walk_away_price),
+            "break_even": str(q.break_even_price),
+            "currency": q.currency,
+            "target_assumed": "target_price" not in p.fields,
+        },
+        "extra_production_cost": extra_cost,
+    }
 
 
 ALLOWED_UPLOADS = {b"%PDF": "pdf"}
@@ -155,7 +204,7 @@ async def rfq_upload(file: UploadFile = File(...)) -> dict:
                 text = "\n".join(page.get_text() for page in doc)
         except HTTPException:
             raise
-        except Exception:
+        except Exception:  # noqa: BLE001 - any parser failure becomes a friendly 422
             raise HTTPException(422, "Could not read this PDF.") from None
         if len(text.strip()) < 20:
             raise HTTPException(422, "This PDF looks scanned (no text layer). Please paste the text — OCR is on the roadmap.")
@@ -215,13 +264,18 @@ class SimIn(BaseModel):
 @app.post("/api/simulate", dependencies=[Depends(rate_limit(40, 60))])
 def simulate(body: SimIn) -> dict:
     p = parse(_rfq_text(body.rfq_text, body.rfq_id), use_llm=False)
-    ov = {"advance_pct": Decimal(str(body.advance_pct)) if body.advance_pct is not None else None, "balance_terms": body.balance_terms,
-          "production_days": body.production_days}
+    ov = {
+        "advance_pct": Decimal(str(body.advance_pct)) if body.advance_pct is not None else None,
+        "balance_terms": body.balance_terms,
+        "production_days": body.production_days,
+    }
     qi = pipeline.quote_inputs(p, overrides=ov)
     d = pipeline.deal_inputs(qi, p.days_until_deadline, body.missing_certifications, body.price, body.seed, body.runs)
     upd: dict[str, Any] = {"staged_shipments": body.staged_shipments}
     if body.assumptions:
-        upd["assumptions"] = body.assumptions.model_copy(update={"missing_cert_rejection_prob": 0.15 if body.missing_certifications else 0.0})
+        upd["assumptions"] = body.assumptions.model_copy(
+            update={"missing_cert_rejection_prob": 0.15 if body.missing_certifications else 0.0}
+        )
     d = d.model_copy(update=upd)
     base = simulator.simulate(d)
     return {"inputs": d.model_dump(), "result": base.model_dump(), "mitigations": [m.model_dump() for m in simulator.mitigations(d, base)]}
@@ -237,8 +291,9 @@ class ComplianceIn(BaseModel):
 
 @app.post("/api/compliance", dependencies=[RL])
 def compliance_ep(body: ComplianceIn) -> dict:
-    return compliance.analyse(body.product_family, body.product_text, body.market, seeds.factory()["capability"]["certifications"],
-                              body.required_by_buyer).model_dump()
+    return compliance.analyse(
+        body.product_family, body.product_text, body.market, seeds.factory()["capability"]["certifications"], body.required_by_buyer
+    ).model_dump()
 
 
 @app.post("/api/trust", dependencies=[RL])
@@ -257,16 +312,29 @@ class AllianceIn(BaseModel):
 @app.post("/api/alliance", dependencies=[Depends(rate_limit(30, 60))])
 def alliance_ep(body: AllianceIn) -> dict:
     partners = [alliance.PartnerFactory(**p) for p in seeds.partners() if p["id"] not in body.exclude]
-    req = alliance.AllianceRequest(quantity=body.quantity, stages=["panel cutting", "screen printing", "hand stitching", "inflation testing", "packing"],
-                                   months_available=round(body.deadline_days / 30, 2), deadline_days=body.deadline_days,
-                                   coordination_penalty_usd=body.coordination_penalty_usd)
+    req = alliance.AllianceRequest(
+        quantity=body.quantity,
+        stages=["panel cutting", "screen printing", "hand stitching", "inflation testing", "packing"],
+        months_available=round(body.deadline_days / 30, 2),
+        deadline_days=body.deadline_days,
+        coordination_penalty_usd=body.coordination_penalty_usd,
+    )
     res = alliance.solve(req, partners)
-    return {"request": req.model_dump(), "result": res.model_dump(), "partners": [p.model_dump() for p in partners],
-            "provenance": seeds.load("partner_factories")["_meta"]["provenance"],
-            "terms_checklist": ["Who owns the buyer relationship and the export contract", "Quality standard and who inspects each stage",
-                                "Payment split and timing between partners", "What happens if one partner is late",
-                                "Confidentiality of buyer and price information", "Dispute resolution (e.g. chamber mediation)",
-                                "Have a lawyer review before signing — this is a non-binding checklist"]}
+    return {
+        "request": req.model_dump(),
+        "result": res.model_dump(),
+        "partners": [p.model_dump() for p in partners],
+        "provenance": seeds.load("partner_factories")["_meta"]["provenance"],
+        "terms_checklist": [
+            "Who owns the buyer relationship and the export contract",
+            "Quality standard and who inspects each stage",
+            "Payment split and timing between partners",
+            "What happens if one partner is late",
+            "Confidentiality of buyer and price information",
+            "Dispute resolution (e.g. chamber mediation)",
+            "Have a lawyer review before signing — this is a non-binding checklist",
+        ],
+    }
 
 
 class RoiIn(BaseModel):
@@ -286,13 +354,29 @@ def cert_roi_ep(body: RoiIn) -> dict:
         q = qi.model_copy(update={"quantity": s["quantity"], "target_price": Decimal(str(s["indicative_price_usd"]))})
         r = reversequote.evaluate(q)
         annual_margin = max(float(r.margin_per_unit), 0) * s["quantity"] * float(qi.fx_pkr_per_unit_currency)
-        opps.append(cert_roi.Opportunity(id=s["id"], label=s["buyer_label"], required_certs=s["required_certifications"],
-                                         expected_annual_margin_pkr=round(annual_margin), win_probability=round(0.4 * s["confidence"], 3)))
+        opps.append(
+            cert_roi.Opportunity(
+                id=s["id"],
+                label=s["buyer_label"],
+                required_certs=s["required_certifications"],
+                expected_annual_margin_pkr=round(annual_margin),
+                win_probability=round(0.4 * s["confidence"], 3),
+            )
+        )
     held = [c["code"] for c in f["capability"]["certifications"] if c.get("status") == "VERIFIED"]
-    req = cert_roi.RoiRequest(candidates=[cert_roi.CertCandidate(**c) for c in seeds.cert_candidates()["candidates"]], held=held,
-                              opportunities=opps, budget_pkr=body.budget_pkr, max_months=body.max_months)
+    req = cert_roi.RoiRequest(
+        candidates=[cert_roi.CertCandidate(**c) for c in seeds.cert_candidates()["candidates"]],
+        held=held,
+        opportunities=opps,
+        budget_pkr=body.budget_pkr,
+        max_months=body.max_months,
+    )
     res = cert_roi.plan(req)
-    return {"result": res.model_dump(), "opportunities": [o.model_dump() for o in opps], "provenance": seeds.cert_candidates()["_meta"]["provenance"]}
+    return {
+        "result": res.model_dump(),
+        "opportunities": [o.model_dump() for o in opps],
+        "provenance": seeds.cert_candidates()["_meta"]["provenance"],
+    }
 
 
 # ---------- Reverse Engineering Run ----------
@@ -336,8 +420,13 @@ def quotation_pdf(body: DocIn, db: Session = Depends(get_db)) -> Response:
     q = reversequote.evaluate(qi)
     price = float(body.price) if body.price else float(q.anchor_price)
     dest = p.fields["destination"].value if "destination" in p.fields else "DE"
-    comp = compliance.analyse(p.product_family or "footballs", p.fields["product"].value if "product" in p.fields else "", dest,
-                              seeds.factory()["capability"]["certifications"], p.required_certifications)
+    comp = compliance.analyse(
+        p.product_family or "footballs",
+        p.fields["product"].value if "product" in p.fields else "",
+        dest,
+        seeds.factory()["capability"]["certifications"],
+        p.required_certifications,
+    )
     qd = q.model_dump(mode="json") | {"incoterm": qi.incoterm.value}
     pdf = generate.quotation_pdf(seeds.factory(), {k: v.model_dump() for k, v in p.fields.items()}, qd, price, comp.model_dump())
     audit(db, None, "export_quotation_pdf", rfq=body.rfq_id)
@@ -353,10 +442,13 @@ def summary(body: DocIn) -> dict:
     d = pipeline.deal_inputs(qi, p.days_until_deadline, False, float(body.price) if body.price else None, runs=2000)
     sim = simulator.simulate(d).model_dump()
     fields = {k: v.model_dump() for k, v in p.fields.items()}
-    return {"whatsapp_en": generate.whatsapp_summary(seeds.factory()["factory"]["name"], fields, q, sim, None, "en"),
-            "whatsapp_ur": generate.whatsapp_summary(seeds.factory()["factory"]["name"], fields, q, sim, None, "ur"),
-            "spec_sheet": generate.spec_sheet(fields), "clarifying_questions": p.missing_questions,
-            "urdu_note": "Urdu text to be reviewed by a native speaker."}
+    return {
+        "whatsapp_en": generate.whatsapp_summary(seeds.factory()["factory"]["name"], fields, q, sim, None, "en"),
+        "whatsapp_ur": generate.whatsapp_summary(seeds.factory()["factory"]["name"], fields, q, sim, None, "ur"),
+        "spec_sheet": generate.spec_sheet(fields),
+        "clarifying_questions": p.missing_questions,
+        "urdu_note": "Urdu text to be reviewed by a native speaker.",
+    }
 
 
 # ---------- Negotiation Dojo ----------
@@ -374,7 +466,9 @@ class DojoReply(BaseModel):
 def dojo_start(body: DojoStart) -> dict:
     p = parse(_rfq_text(None, body.rfq_id), use_llm=False)
     q = reversequote.evaluate(pipeline.quote_inputs(p))
-    return negotiation.start(float(q.walk_away_price), float(q.anchor_price), float(q.evaluated_price), body.persona, q.currency).model_dump()
+    return negotiation.start(
+        float(q.walk_away_price), float(q.anchor_price), float(q.evaluated_price), body.persona, q.currency
+    ).model_dump()
 
 
 @app.post("/api/dojo/reply", dependencies=[RL])
@@ -406,9 +500,12 @@ def voice_intake(body: VoiceIn) -> dict:
     from app.ai import llm
     from app.services.voice import rule_intake
 
-    res = llm.structured(VoiceDna, "Extract the factory's Export DNA from this spoken transcript (Urdu, Roman Urdu or English). "
-                                   "Convert Urdu number words to digits. Give a short read-back in English and in Urdu script.\n\n"
-                                   + llm.wrap_untrusted(body.transcript))
+    res = llm.structured(
+        VoiceDna,
+        "Extract the factory's Export DNA from this spoken transcript (Urdu, Roman Urdu or English). "
+        "Convert Urdu number words to digits. Give a short read-back in English and in Urdu script.\n\n"
+        + llm.wrap_untrusted(body.transcript),
+    )
     if res is not None:
         return {"extracted": res.model_dump(), "extractor": "claude", "provenance": "AI_SUGGESTED — confirm before saving"}
     return {"extracted": rule_intake(body.transcript), "extractor": "rules", "provenance": "AI_SUGGESTED — confirm before saving"}
@@ -468,9 +565,12 @@ def export_me(user: User = Depends(current_user), db: Session = Depends(get_db))
     shares = db.query(SharePackage).filter(SharePackage.user_id == user.id).all()
     logs = db.query(AuditLog).filter(AuditLog.user_id == user.id).all()
     audit(db, user.id, "data_export")
-    return {"email": user.email, "profiles": [p.data for p in prof],
-            "shares": [{"id": s.id, "expires_at": s.expires_at.isoformat(), "revoked": s.revoked} for s in shares],
-            "audit": [{"action": a.action, "at": a.at.isoformat()} for a in logs]}
+    return {
+        "email": user.email,
+        "profiles": [p.data for p in prof],
+        "shares": [{"id": s.id, "expires_at": s.expires_at.isoformat(), "revoked": s.revoked} for s in shares],
+        "audit": [{"action": a.action, "at": a.at.isoformat()} for a in logs],
+    }
 
 
 @app.delete("/api/me")
@@ -495,11 +595,16 @@ def _passport_payload(include: list[str]) -> dict:
     cap = f["capability"]
     out: dict[str, Any] = {"factory": {k: f["factory"][k] for k in ("name", "city", "country", "workers")}}
     if "capacity" in include:
-        out["capacity"] = {"monthly_capacity_units": cap["monthly_capacity_units"], "process_stages": cap["process_stages"],
-                           "provenance": "USER_DECLARED"}
+        out["capacity"] = {
+            "monthly_capacity_units": cap["monthly_capacity_units"],
+            "process_stages": cap["process_stages"],
+            "provenance": "USER_DECLARED",
+        }
     if "certifications" in include:
-        out["certifications"] = [{"name": c["name"], "status": c["status"], "expiry": c.get("expiry"),
-                                  "evidence_sha256": c.get("sha256")} for c in cap["certifications"]]
+        out["certifications"] = [
+            {"name": c["name"], "status": c["status"], "expiry": c.get("expiry"), "evidence_sha256": c.get("sha256")}
+            for c in cap["certifications"]
+        ]
     out["demo"] = True
     return out
 
@@ -507,7 +612,7 @@ def _passport_payload(include: list[str]) -> dict:
 @app.post("/api/passport/share")
 def create_share(body: ShareIn, db: Session = Depends(get_db)) -> dict:
     sid = secrets.token_urlsafe(10)
-    exp = datetime.now(timezone.utc) + timedelta(days=body.days_valid)
+    exp = datetime.now(UTC) + timedelta(days=body.days_valid)
     ts = int(exp.timestamp())
     db.add(SharePackage(id=sid, user_id=None, payload=_passport_payload(body.include), expires_at=exp))
     db.commit()
@@ -532,8 +637,11 @@ def verify(sid: str, e: int, s: str, db: Session = Depends(get_db)) -> dict:
     sp = db.get(SharePackage, sid)
     if not sp or sp.revoked or not verify_share(sid, e, s):
         raise HTTPException(404, "This link is invalid, expired or has been revoked.")
-    return {"payload": sp.payload, "expires_at": sp.expires_at.isoformat(),
-            "legend": {"VERIFIED": "Checked against an uploaded document", "SELF_DECLARED": "Stated by the manufacturer, not yet verified"}}
+    return {
+        "payload": sp.payload,
+        "expires_at": sp.expires_at.isoformat(),
+        "legend": {"VERIFIED": "Checked against an uploaded document", "SELF_DECLARED": "Stated by the manufacturer, not yet verified"},
+    }
 
 
 @app.post("/api/passport/revoke/{sid}")

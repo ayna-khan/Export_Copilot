@@ -9,6 +9,7 @@ Same seed + same inputs => identical results (tested).
 Floats are used here (not Decimal) because outputs are distributions, not
 quoted prices; nothing from this module is printed on a quotation.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -147,8 +148,17 @@ def _profit_vectorised(d: DealInputs, a: Assumptions, rng: np.random.Generator, 
     # Peak cash gap: money out (materials day 0, wages over production, logistics at ship) before money in.
     out_before_balance = costs
     peak_gap = np.maximum(out_before_balance - advance_pkr, 0)
-    return dict(profit=profit, late=late_days > 0, peak_gap=peak_gap, ship_day=ship_day, balance_day=balance_day,
-                balance_pkr=balance_pkr, materials=materials, labour=labour + rework + overhead, advance=np.full(n, advance_pkr))
+    return dict(
+        profit=profit,
+        late=late_days > 0,
+        peak_gap=peak_gap,
+        ship_day=ship_day,
+        balance_day=balance_day,
+        balance_pkr=balance_pkr,
+        materials=materials,
+        labour=labour + rework + overhead,
+        advance=np.full(n, advance_pkr),
+    )
 
 
 def _base_profit(d: DealInputs, overrides: dict[str, float] | None = None) -> float:
@@ -166,11 +176,16 @@ def _base_profit(d: DealInputs, overrides: dict[str, float] | None = None) -> fl
     penalty = min(np.ceil(late_days / 7) * a.late_penalty_pct_per_week, a.late_penalty_cap_pct) * late_share
     rev = d.price_per_unit * q
     bal_usd = rev * (1 - d.advance_pct) - defect * (1 - a.rework_cost_share) * q * d.price_per_unit - rev * penalty
-    bal_usd *= (1 - pay_default)
+    bal_usd *= 1 - pay_default
     income = rev * d.advance_pct * d.fx_pkr + bal_usd * fx
-    costs = (d.materials_pkr_per_unit * q * (1 + shock) + d.labour_pkr_per_unit * q
-             + defect * a.rework_cost_share * q * d.labour_pkr_per_unit * 0.5
-             + d.overhead_pkr_per_unit * q + d.logistics_pkr_per_order + d.other_fixed_pkr_per_order)
+    costs = (
+        d.materials_pkr_per_unit * q * (1 + shock)
+        + d.labour_pkr_per_unit * q
+        + defect * a.rework_cost_share * q * d.labour_pkr_per_unit * 0.5
+        + d.overhead_pkr_per_unit * q
+        + d.logistics_pkr_per_order
+        + d.other_fixed_pkr_per_order
+    )
     return float(income - costs)
 
 
@@ -196,14 +211,18 @@ def simulate(d: DealInputs) -> SimResult:
         "FX rate at payment (PKR/USD)": ({"fx": fx_lo}, {"fx": fx_hi}),
         "Raw-material price shock": ({"material": m90}, {"material": m10}),
         "Defect / rejection rate": ({"defect": d90}, {"defect": d10}),
-        "Production delay (late penalty)": ({"delay": a.prod_delay_max_days + a.capacity_shortfall_extra_days}, {"delay": a.prod_delay_min_days}),
+        "Production delay (late penalty)": (
+            {"delay": a.prod_delay_max_days + a.capacity_shortfall_extra_days},
+            {"delay": a.prod_delay_min_days},
+        ),
         "Buyer pays only 90% of balance": ({"default": 0.10}, {"default": 0.0}),
     }
     tornado = []
     for name, (lo, hi) in swings.items():
         lo_p, hi_p = _base_profit(d, lo), _base_profit(d, hi)
-        tornado.append(TornadoBar(factor=name, low_profit=round(min(lo_p, hi_p)), high_profit=round(max(lo_p, hi_p)),
-                                  swing=round(abs(hi_p - lo_p))))
+        tornado.append(
+            TornadoBar(factor=name, low_profit=round(min(lo_p, hi_p)), high_profit=round(max(lo_p, hi_p)), swing=round(abs(hi_p - lo_p)))
+        )
     tornado.sort(key=lambda t: t.swing, reverse=True)
 
     # Cash timeline (cumulative PKR), every 7 days up to the latest P90 balance day.
@@ -213,21 +232,40 @@ def simulate(d: DealInputs) -> SimResult:
     cum_series = []
     for day in days:
         wages_share = min(day / prod, 1.0)
-        out = r["materials"] + r["labour"] * wages_share + np.where(r["ship_day"] <= day, d.logistics_pkr_per_order + d.other_fixed_pkr_per_order, 0)
+        out = (
+            r["materials"]
+            + r["labour"] * wages_share
+            + np.where(r["ship_day"] <= day, d.logistics_pkr_per_order + d.other_fixed_pkr_per_order, 0)
+        )
         inflow = r["advance"] + np.where(r["balance_day"] <= day, r["balance_pkr"], 0)
         cum_series.append(inflow - out)
-    cash = [CashPoint(day=day, p50_cumulative=round(float(np.percentile(c, 50))), p10_cumulative=round(float(np.percentile(c, 10))))
-            for day, c in zip(days, cum_series)]
+    cash = [
+        CashPoint(day=day, p50_cumulative=round(float(np.percentile(c, 50))), p10_cumulative=round(float(np.percentile(c, 10))))
+        for day, c in zip(days, cum_series, strict=False)
+    ]
     gaps = -np.min(np.vstack(cum_series), axis=0)
     gaps = np.maximum(gaps, 0)
 
-    return SimResult(seed=d.seed, runs=d.runs, expected_profit_pkr=round(float(p.mean())), p10=round(p10), p50=round(p50), p90=round(p90),
-                     prob_loss=round(float((p < 0).mean()), 4), prob_late=round(float(r["late"].mean()), 4),
-                     peak_cash_gap_p50=round(float(np.percentile(gaps, 50))), peak_cash_gap_p90=round(float(np.percentile(gaps, 90))),
-                     histogram=hist, tornado=tornado, cash_timeline=cash, base_profit_pkr=round(_base_profit(d)))
+    return SimResult(
+        seed=d.seed,
+        runs=d.runs,
+        expected_profit_pkr=round(float(p.mean())),
+        p10=round(p10),
+        p50=round(p50),
+        p90=round(p90),
+        prob_loss=round(float((p < 0).mean()), 4),
+        prob_late=round(float(r["late"].mean()), 4),
+        peak_cash_gap_p50=round(float(np.percentile(gaps, 50))),
+        peak_cash_gap_p90=round(float(np.percentile(gaps, 90))),
+        histogram=hist,
+        tornado=tornado,
+        cash_timeline=cash,
+        base_profit_pkr=round(_base_profit(d)),
+    )
 
 
 # ---- Mitigation playbook (rule-based; the LLM may reword, never decide) ----
+
 
 class Mitigation(BaseModel):
     key: str
@@ -240,15 +278,37 @@ class Mitigation(BaseModel):
 
 
 PLAYBOOK = [
-    ("advance_30", "Ask for 30% advance", "An advance covers raw materials so a buyer default costs you less.",
-     lambda d: d.model_copy(update={"advance_pct": max(d.advance_pct, 0.30)})),
-    ("advance_50", "Ask for 50% advance", "Halves your exposure; common for first orders with a new buyer.",
-     lambda d: d.model_copy(update={"advance_pct": max(d.advance_pct, 0.50)})),
-    ("lc_sight", "Balance by L/C at sight", "A confirmed letter of credit moves payment risk to banks and pays ~10 days after documents.",
-     lambda d: d.model_copy(update={"balance_delay_days": 10, "assumptions": d.assumptions.model_copy(update={
-         "payment_default_prob": d.assumptions.payment_default_prob * 0.2, "payment_delay_probs": [0.9, 0.08, 0.02]})})),
-    ("staged", "Staged shipments (2 lots)", "Shipping in two lots limits late penalties and gets cash in earlier.",
-     lambda d: d.model_copy(update={"staged_shipments": 2})),
+    (
+        "advance_30",
+        "Ask for 30% advance",
+        "An advance covers raw materials so a buyer default costs you less.",
+        lambda d: d.model_copy(update={"advance_pct": max(d.advance_pct, 0.30)}),
+    ),
+    (
+        "advance_50",
+        "Ask for 50% advance",
+        "Halves your exposure; common for first orders with a new buyer.",
+        lambda d: d.model_copy(update={"advance_pct": max(d.advance_pct, 0.50)}),
+    ),
+    (
+        "lc_sight",
+        "Balance by L/C at sight",
+        "A confirmed letter of credit moves payment risk to banks and pays ~10 days after documents.",
+        lambda d: d.model_copy(
+            update={
+                "balance_delay_days": 10,
+                "assumptions": d.assumptions.model_copy(
+                    update={"payment_default_prob": d.assumptions.payment_default_prob * 0.2, "payment_delay_probs": [0.9, 0.08, 0.02]}
+                ),
+            }
+        ),
+    ),
+    (
+        "staged",
+        "Staged shipments (2 lots)",
+        "Shipping in two lots limits late penalties and gets cash in earlier.",
+        lambda d: d.model_copy(update={"staged_shipments": 2}),
+    ),
 ]
 
 
@@ -260,7 +320,15 @@ def mitigations(d: DealInputs, base: SimResult | None = None) -> list[Mitigation
         if alt == d:
             continue
         res = simulate(alt)
-        out.append(Mitigation(key=key, label=label, why=why, result=res,
-                              delta_prob_loss=round(res.prob_loss - base.prob_loss, 4),
-                              delta_p50=round(res.p50 - base.p50), delta_peak_gap_p90=round(res.peak_cash_gap_p90 - base.peak_cash_gap_p90)))
+        out.append(
+            Mitigation(
+                key=key,
+                label=label,
+                why=why,
+                result=res,
+                delta_prob_loss=round(res.prob_loss - base.prob_loss, 4),
+                delta_p50=round(res.p50 - base.p50),
+                delta_peak_gap_p90=round(res.peak_cash_gap_p90 - base.peak_cash_gap_p90),
+            )
+        )
     return out

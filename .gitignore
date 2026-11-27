@@ -28,3 +28,5 @@ Thumbs.db
 # Playwright
 test-results/
 playwright-report/
+apps/api/spikes/out/
+apps/api/spikes/assets/test_workbench.jpg

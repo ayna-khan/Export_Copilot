@@ -4,6 +4,7 @@ Every number, claim and recommendation carries one of these so the UI can render
 an evidence badge and an "Explain it" panel. Simulated or AI-suggested data is
 never presented as verified.
 """
+
 from __future__ import annotations
 
 from datetime import date

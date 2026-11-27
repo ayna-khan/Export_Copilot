@@ -13,6 +13,7 @@ balance) are modelled as rates of price so break-even can be solved exactly:
 
     price = C_fixed_per_unit + price * r   =>   price = C / (1 - r)
 """
+
 from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal
@@ -147,7 +148,7 @@ class QuoteInputs(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def _margins_order(self) -> "QuoteInputs":
+    def _margins_order(self) -> QuoteInputs:
         if self.min_margin_pct > self.target_margin_pct:
             raise ValueError("Walk-away margin cannot be higher than target margin.")
         return self
@@ -209,15 +210,36 @@ def _cost_structure(inp: QuoteInputs) -> tuple[list[WaterfallLine], Decimal, Dec
     materials_pkr = bom_pkr * (D1 + inp.waste_pct)
     labour_pkr = sum((s.minutes_per_unit * s.wage_pkr_per_minute for s in inp.labour), D0)
     overhead_pkr = (materials_pkr + labour_pkr) * inp.overhead_pct_of_direct
-    trace.append(TraceStep(key="materials", label="Materials", formula="Σ(BOM qty × unit price) × (1 + waste%)",
-                           inputs={"bom_pkr": str(q2(bom_pkr)), "waste_pct": str(inp.waste_pct)},
-                           value=str(q2(materials_pkr)), unit="PKR/unit"))
-    trace.append(TraceStep(key="labour", label="Labour", formula="Σ(stage minutes × wage per minute)",
-                           inputs={s.name: f"{s.minutes_per_unit} min × {s.wage_pkr_per_minute}" for s in inp.labour},
-                           value=str(q2(labour_pkr)), unit="PKR/unit"))
-    trace.append(TraceStep(key="overhead", label="Overhead", formula="(materials + labour) × overhead%",
-                           inputs={"overhead_pct": str(inp.overhead_pct_of_direct)},
-                           value=str(q2(overhead_pkr)), unit="PKR/unit"))
+    trace.append(
+        TraceStep(
+            key="materials",
+            label="Materials",
+            formula="Σ(BOM qty × unit price) × (1 + waste%)",
+            inputs={"bom_pkr": str(q2(bom_pkr)), "waste_pct": str(inp.waste_pct)},
+            value=str(q2(materials_pkr)),
+            unit="PKR/unit",
+        )
+    )
+    trace.append(
+        TraceStep(
+            key="labour",
+            label="Labour",
+            formula="Σ(stage minutes × wage per minute)",
+            inputs={s.name: f"{s.minutes_per_unit} min × {s.wage_pkr_per_minute}" for s in inp.labour},
+            value=str(q2(labour_pkr)),
+            unit="PKR/unit",
+        )
+    )
+    trace.append(
+        TraceStep(
+            key="overhead",
+            label="Overhead",
+            formula="(materials + labour) × overhead%",
+            inputs={"overhead_pct": str(inp.overhead_pct_of_direct)},
+            value=str(q2(overhead_pkr)),
+            unit="PKR/unit",
+        )
+    )
 
     def add(key: str, label: str, pkr_per_unit: Decimal, formula: str) -> Decimal:
         amt = pkr_per_unit / fx
@@ -233,12 +255,26 @@ def _cost_structure(inp: QuoteInputs) -> tuple[list[WaterfallLine], Decimal, Dec
     if cert_pu > 0:
         variable += add("cert", "Certification (amortised)", cert_pu, "cert cost ÷ expected units over validity ÷ FX")
     if scope["main"] and inp.main_freight_per_unit > 0:
-        lines.append(WaterfallLine(key="main_freight", label="International freight", amount=inp.main_freight_per_unit,
-                                   kind="variable", formula=f"freight/unit (seller pays under {inp.incoterm.value})"))
+        lines.append(
+            WaterfallLine(
+                key="main_freight",
+                label="International freight",
+                amount=inp.main_freight_per_unit,
+                kind="variable",
+                formula=f"freight/unit (seller pays under {inp.incoterm.value})",
+            )
+        )
         variable += inp.main_freight_per_unit
     if scope["dest"] and inp.destination_delivery_per_unit > 0:
-        lines.append(WaterfallLine(key="dest", label="Destination delivery", amount=inp.destination_delivery_per_unit,
-                                   kind="variable", formula=f"delivery/unit (seller pays under {inp.incoterm.value})"))
+        lines.append(
+            WaterfallLine(
+                key="dest",
+                label="Destination delivery",
+                amount=inp.destination_delivery_per_unit,
+                kind="variable",
+                formula=f"delivery/unit (seller pays under {inp.incoterm.value})",
+            )
+        )
         variable += inp.destination_delivery_per_unit
 
     # Per-order fixed costs (quote currency)
@@ -248,12 +284,25 @@ def _cost_structure(inp: QuoteInputs) -> tuple[list[WaterfallLine], Decimal, Dec
     if scope["docs"]:
         fixed_pkr += inp.export_docs_pkr_per_shipment
     fixed = fixed_pkr / fx
-    lines.append(WaterfallLine(key="fixed", label="Setup, samples, inland freight & export docs (per order ÷ qty)",
-                               amount=fixed / qty, kind="fixed_per_order",
-                               formula="(tooling + samples + inland freight + export docs) ÷ FX ÷ quantity"))
-    trace.append(TraceStep(key="fixed_per_order", label="Fixed costs per order", formula="tooling + samples + inland + docs (by Incoterm)",
-                           inputs={"incoterm": inp.incoterm.value, "fixed_pkr": str(q2(fixed_pkr))},
-                           value=str(q2(fixed)), unit=f"{inp.currency}/order"))
+    lines.append(
+        WaterfallLine(
+            key="fixed",
+            label="Setup, samples, inland freight & export docs (per order ÷ qty)",
+            amount=fixed / qty,
+            kind="fixed_per_order",
+            formula="(tooling + samples + inland freight + export docs) ÷ FX ÷ quantity",
+        )
+    )
+    trace.append(
+        TraceStep(
+            key="fixed_per_order",
+            label="Fixed costs per order",
+            formula="tooling + samples + inland + docs (by Incoterm)",
+            inputs={"incoterm": inp.incoterm.value, "fixed_pkr": str(q2(fixed_pkr))},
+            value=str(q2(fixed)),
+            unit=f"{inp.currency}/order",
+        )
+    )
 
     # Price-rate costs
     rates: list[tuple[str, str, Decimal, str]] = [
@@ -271,12 +320,30 @@ def _cost_structure(inp: QuoteInputs) -> tuple[list[WaterfallLine], Decimal, Dec
     finance_pu = (variable + fixed / qty) * finance_factor
     # Financing scales both parts: variable cost and per-order fixed cost.
     fixed_financed = fixed * (D1 + finance_factor)
-    lines.append(WaterfallLine(key="financing", label="Financing (cash tied up)", amount=finance_pu, kind="variable",
-                               formula="direct cost × (1 − advance%) × annual rate × days ÷ 365"))
-    trace.append(TraceStep(key="financing", label="Financing cost", formula="direct cost × (1 − advance%) × rate × days/365",
-                           inputs={"advance_pct": str(inp.advance_pct), "annual_rate": str(inp.annual_finance_rate),
-                                   "days_cash_tied": int(days), "balance_terms": inp.balance_terms.value},
-                           value=str(q4(finance_pu)), unit=f"{inp.currency}/unit"))
+    lines.append(
+        WaterfallLine(
+            key="financing",
+            label="Financing (cash tied up)",
+            amount=finance_pu,
+            kind="variable",
+            formula="direct cost × (1 − advance%) × annual rate × days ÷ 365",
+        )
+    )
+    trace.append(
+        TraceStep(
+            key="financing",
+            label="Financing cost",
+            formula="direct cost × (1 − advance%) × rate × days/365",
+            inputs={
+                "advance_pct": str(inp.advance_pct),
+                "annual_rate": str(inp.annual_finance_rate),
+                "days_cash_tied": int(days),
+                "balance_terms": inp.balance_terms.value,
+            },
+            value=str(q4(finance_pu)),
+            unit=f"{inp.currency}/unit",
+        )
+    )
     variable_financed = variable * (D1 + finance_factor)
 
     price_rate = D0
@@ -334,19 +401,46 @@ def evaluate(inp: QuoteInputs, price: Decimal | None = None) -> QuoteResult:
         verdict = "LOSS"
 
     trace += [
-        TraceStep(key="landed", label="Landed cost per unit", formula="variable (incl. financing) + fixed ÷ qty + price × rates",
-                  inputs={"variable": str(q4(var_pu)), "fixed_per_unit": str(q4(fixed / qty)), "price_rates": str(q4(rate)),
-                          "price": str(price)}, value=str(q2(landed)), unit=f"{inp.currency}/unit"),
-        TraceStep(key="break_even", label="Break-even price", formula="C ÷ (1 − price rates)",
-                  inputs={"C": str(q4(c_per_unit)), "rates": str(q4(rate))}, value=str(q2(break_even)), unit=f"{inp.currency}/unit"),
-        TraceStep(key="walk_away", label="Walk-away price", formula="C ÷ (1 − rates − min margin%)",
-                  inputs={"min_margin": str(inp.min_margin_pct)}, value=str(q2(walk_away)) if walk_away.is_finite() else "∞",
-                  unit=f"{inp.currency}/unit"),
-        TraceStep(key="anchor", label="Anchor (opening) price", formula="C ÷ (1 − rates − target margin%) × (1 + headroom%)",
-                  inputs={"target_margin": str(inp.target_margin_pct), "headroom": str(inp.negotiation_headroom_pct)},
-                  value=str(q2(anchor)) if anchor.is_finite() else "∞", unit=f"{inp.currency}/unit"),
-        TraceStep(key="margin", label="Margin at evaluated price", formula="(price − landed) ÷ price",
-                  inputs={"price": str(price), "landed": str(q2(landed))}, value=str(q4(margin_pct)), unit="ratio"),
+        TraceStep(
+            key="landed",
+            label="Landed cost per unit",
+            formula="variable (incl. financing) + fixed ÷ qty + price × rates",
+            inputs={"variable": str(q4(var_pu)), "fixed_per_unit": str(q4(fixed / qty)), "price_rates": str(q4(rate)), "price": str(price)},
+            value=str(q2(landed)),
+            unit=f"{inp.currency}/unit",
+        ),
+        TraceStep(
+            key="break_even",
+            label="Break-even price",
+            formula="C ÷ (1 − price rates)",
+            inputs={"C": str(q4(c_per_unit)), "rates": str(q4(rate))},
+            value=str(q2(break_even)),
+            unit=f"{inp.currency}/unit",
+        ),
+        TraceStep(
+            key="walk_away",
+            label="Walk-away price",
+            formula="C ÷ (1 − rates − min margin%)",
+            inputs={"min_margin": str(inp.min_margin_pct)},
+            value=str(q2(walk_away)) if walk_away.is_finite() else "∞",
+            unit=f"{inp.currency}/unit",
+        ),
+        TraceStep(
+            key="anchor",
+            label="Anchor (opening) price",
+            formula="C ÷ (1 − rates − target margin%) × (1 + headroom%)",
+            inputs={"target_margin": str(inp.target_margin_pct), "headroom": str(inp.negotiation_headroom_pct)},
+            value=str(q2(anchor)) if anchor.is_finite() else "∞",
+            unit=f"{inp.currency}/unit",
+        ),
+        TraceStep(
+            key="margin",
+            label="Margin at evaluated price",
+            formula="(price − landed) ÷ price",
+            inputs={"price": str(price), "landed": str(q2(landed))},
+            value=str(q4(margin_pct)),
+            unit="ratio",
+        ),
     ]
 
     if inp.fx_source.lower().startswith("user"):
@@ -355,14 +449,26 @@ def evaluate(inp: QuoteInputs, price: Decimal | None = None) -> QuoteResult:
         warnings.append(f"Order quantity {inp.quantity:,} is below the minimum viable quantity {mvq:,}.")
 
     return QuoteResult(
-        currency=inp.currency, evaluated_price=price, quantity=inp.quantity, waterfall=out_lines,
-        variable_cost_per_unit=q4(var_pu), price_rate_total=q4(rate), fixed_costs_per_order=q2(fixed),
-        landed_cost_per_unit=q2(landed), break_even_price=q2(break_even), margin_per_unit=q2(margin),
-        margin_pct=q4(margin_pct), walk_away_price=q2(walk_away) if walk_away.is_finite() else Decimal("0"),
+        currency=inp.currency,
+        evaluated_price=price,
+        quantity=inp.quantity,
+        waterfall=out_lines,
+        variable_cost_per_unit=q4(var_pu),
+        price_rate_total=q4(rate),
+        fixed_costs_per_order=q2(fixed),
+        landed_cost_per_unit=q2(landed),
+        break_even_price=q2(break_even),
+        margin_per_unit=q2(margin),
+        margin_pct=q4(margin_pct),
+        walk_away_price=q2(walk_away) if walk_away.is_finite() else Decimal("0"),
         anchor_price=q2(anchor) if anchor.is_finite() else Decimal("0"),
-        min_viable_quantity=mvq, min_viable_quantity_note=mvq_note, verdict=verdict,
-        concessions=concession_ladder(inp, price), strategies=strategies(inp, price, break_even, walk_away, anchor),
-        trace=trace, warnings=warnings,
+        min_viable_quantity=mvq,
+        min_viable_quantity_note=mvq_note,
+        verdict=verdict,
+        concessions=concession_ladder(inp, price),
+        strategies=strategies(inp, price, break_even, walk_away, anchor),
+        trace=trace,
+        warnings=warnings,
     )
 
 
@@ -384,17 +490,45 @@ def concession_ladder(inp: QuoteInputs, price: Decimal) -> list[Concession]:
         return inp.model_copy(update=kw)
 
     if inp.advance_pct > 0:
-        candidates.append(("lower_advance", "Reduce advance by 10 points", variant(advance_pct=max(D0, inp.advance_pct - Decimal("0.10"))), 2,
-                           "Buyers value keeping their cash; costs you only the extra financing."))
+        candidates.append(
+            (
+                "lower_advance",
+                "Reduce advance by 10 points",
+                variant(advance_pct=max(D0, inp.advance_pct - Decimal("0.10"))),
+                2,
+                "Buyers value keeping their cash; costs you only the extra financing.",
+            )
+        )
     order = [BalanceTerms.LC_AT_SIGHT, BalanceTerms.CAD, BalanceTerms.NET_30, BalanceTerms.NET_60, BalanceTerms.NET_90]
     i = order.index(inp.balance_terms)
     if i + 1 < len(order):
-        candidates.append(("longer_terms", f"Offer {order[i+1].value.replace('_', ' ')} instead of {inp.balance_terms.value.replace('_', ' ')}",
-                           variant(balance_terms=order[i + 1]), 3, "Longer payment terms are highly valued by importers; the cost is financing days."))
-    candidates.append(("packaging", "Upgrade to retail-ready packaging", variant(packaging_pkr_per_unit=inp.packaging_pkr_per_unit + Decimal("40")), 2,
-                       "Retail-ready packing saves the buyer re-packing labour (assumes +PKR 40/unit)."))
-    candidates.append(("free_samples", "Free pre-production samples", variant(samples_pkr_per_order=inp.samples_pkr_per_order + Decimal("15000")), 1,
-                       "Goodwill gesture; small one-off cost spread over the order (assumes PKR 15,000)."))
+        candidates.append(
+            (
+                "longer_terms",
+                f"Offer {order[i+1].value.replace('_', ' ')} instead of {inp.balance_terms.value.replace('_', ' ')}",
+                variant(balance_terms=order[i + 1]),
+                3,
+                "Longer payment terms are highly valued by importers; the cost is financing days.",
+            )
+        )
+    candidates.append(
+        (
+            "packaging",
+            "Upgrade to retail-ready packaging",
+            variant(packaging_pkr_per_unit=inp.packaging_pkr_per_unit + Decimal("40")),
+            2,
+            "Retail-ready packing saves the buyer re-packing labour (assumes +PKR 40/unit).",
+        )
+    )
+    candidates.append(
+        (
+            "free_samples",
+            "Free pre-production samples",
+            variant(samples_pkr_per_order=inp.samples_pkr_per_order + Decimal("15000")),
+            1,
+            "Goodwill gesture; small one-off cost spread over the order (assumes PKR 15,000).",
+        )
+    )
     candidates.append(("price_1pct", "1% price discount", inp, 2, "Direct price cut: every point comes straight off your margin."))
 
     out: list[Concession] = []
@@ -402,9 +536,17 @@ def concession_ladder(inp: QuoteInputs, price: Decimal) -> list[Concession]:
         cost = (price * Decimal("0.01")) if key == "price_1pct" else (_landed_at(v, price) - base)
         cost = max(cost, Decimal("0.0001"))
         ratio = Decimal(score) / cost
-        out.append(Concession(key=key, label=label, cost_to_maker_per_unit=q4(cost),
-                              value_to_buyer={3: "high", 2: "medium", 1: "low"}[score], value_score=score,
-                              ratio=q4(ratio), explanation=why))
+        out.append(
+            Concession(
+                key=key,
+                label=label,
+                cost_to_maker_per_unit=q4(cost),
+                value_to_buyer={3: "high", 2: "medium", 1: "low"}[score],
+                value_score=score,
+                ratio=q4(ratio),
+                explanation=why,
+            )
+        )
     out.sort(key=lambda c: c.ratio, reverse=True)
     return out
 
@@ -414,14 +556,20 @@ def strategies(inp: QuoteInputs, price: Decimal, break_even: Decimal, walk_away:
     cur = inp.currency
     s: list[str] = []
     if price < break_even:
-        s.append(f"The buyer's target ({cur} {q2(price)}) is below your break-even ({cur} {q2(break_even)}). "
-                 f"Counter at {cur} {q2(anchor)} and explain your quality, or reduce cost (material choice, Incoterm FOB instead of CIF).")
+        s.append(
+            f"The buyer's target ({cur} {q2(price)}) is below your break-even ({cur} {q2(break_even)}). "
+            f"Counter at {cur} {q2(anchor)} and explain your quality, or reduce cost (material choice, Incoterm FOB instead of CIF)."
+        )
     elif price < walk_away:
-        s.append(f"Target is above break-even but below your walk-away ({cur} {q2(walk_away)}). "
-                 f"Ask for better terms (higher advance, L/C at sight) or a larger quantity before accepting.")
+        s.append(
+            f"Target is above break-even but below your walk-away ({cur} {q2(walk_away)}). "
+            f"Ask for better terms (higher advance, L/C at sight) or a larger quantity before accepting."
+        )
     else:
         s.append(f"Target is above your walk-away price. You can accept, or open at {cur} {q2(anchor)} and settle near the target.")
-    s.append(f"Quantity tiers: quote a lower price for larger orders — fixed costs ({cur} {q2(_cost_structure(inp)[3])}/order) spread further.")
+    s.append(
+        f"Quantity tiers: quote a lower price for larger orders — fixed costs ({cur} {q2(_cost_structure(inp)[3])}/order) spread further."
+    )
     if inp.advance_pct < Decimal("0.30"):
         s.append("Ask for at least 30% advance to cover materials — it lowers your financing cost and scam risk.")
     return s

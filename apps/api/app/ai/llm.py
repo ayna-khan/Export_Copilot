@@ -7,6 +7,7 @@ Rules enforced here:
 * Timeouts and graceful fallback: every caller must handle ``None`` and fall
   back to deterministic code. The LLM never computes numbers used in quotes.
 """
+
 from __future__ import annotations
 
 import json
@@ -67,7 +68,7 @@ def structured(model_cls: type[T], user_prompt: str, system: str = SYSTEM_BASE, 
         return None
     schema = _strictify(model_cls.model_json_schema())
     messages: list[dict] = [{"role": "user", "content": user_prompt}]
-    for attempt in range(2):
+    for _attempt in range(2):
         try:
             resp = _client().messages.create(
                 model=settings().llm_model,
@@ -95,8 +96,10 @@ def structured(model_cls: type[T], user_prompt: str, system: str = SYSTEM_BASE, 
         try:
             return model_cls.model_validate(json.loads(text))
         except (ValidationError, json.JSONDecodeError) as e:
-            messages += [{"role": "assistant", "content": text},
-                         {"role": "user", "content": f"Your JSON failed validation: {str(e)[:800]}. Return corrected JSON only."}]
+            messages += [
+                {"role": "assistant", "content": text},
+                {"role": "user", "content": f"Your JSON failed validation: {str(e)[:800]}. Return corrected JSON only."},
+            ]
     return None
 
 
@@ -105,11 +108,13 @@ def text(user_prompt: str, system: str = SYSTEM_BASE, max_tokens: int = 1500) ->
     if not settings().llm_enabled:
         return None
     try:
-        import anthropic
-
-        resp = _client().messages.create(model=settings().llm_model, max_tokens=max_tokens, system=system,
-                                         messages=[{"role": "user", "content": user_prompt}],
-                                         output_config={"effort": "low"})
+        resp = _client().messages.create(
+            model=settings().llm_model,
+            max_tokens=max_tokens,
+            system=system,
+            messages=[{"role": "user", "content": user_prompt}],
+            output_config={"effort": "low"},
+        )
         if resp.stop_reason == "refusal":
             return None
         return "".join(b.text for b in resp.content if b.type == "text").strip() or None

@@ -7,6 +7,7 @@ Product fit uses a lexical cosine similarity over normalised tokens. This is a
 documented, dependency-free stand-in for embedding similarity; an embedding
 backend can be plugged in via ``similarity_fn`` without changing the scoring.
 """
+
 from __future__ import annotations
 
 import math
@@ -99,8 +100,12 @@ def _clip(x: float) -> float:
     return max(0.0, min(1.0, x))
 
 
-def score_match(maker: MakerProfile, buyer: BuyerNeed, weights: dict[str, float] | None = None,
-                similarity_fn: Callable[[str, str], float] = lexical_similarity) -> MatchResult:
+def score_match(
+    maker: MakerProfile,
+    buyer: BuyerNeed,
+    weights: dict[str, float] | None = None,
+    similarity_fn: Callable[[str, str], float] = lexical_similarity,
+) -> MatchResult:
     w = dict(DEFAULT_WEIGHTS)
     if weights:
         w.update({k: max(0.0, float(v)) for k, v in weights.items() if k in w})
@@ -134,8 +139,10 @@ def score_match(maker: MakerProfile, buyer: BuyerNeed, weights: dict[str, float]
     else:
         got = len(req & have)
         missing = sorted(req - have)
-        f["certification"] = (got / len(req), f"You hold {got} of {len(req)} required certifications"
-                              + (f"; missing: {', '.join(missing)}." if missing else "."))
+        f["certification"] = (
+            got / len(req),
+            f"You hold {got} of {len(req)} required certifications" + (f"; missing: {', '.join(missing)}." if missing else "."),
+        )
 
     if buyer.indicative_price_usd is None or maker.floor_price_usd is None:
         f["price"] = (0.5, "Price signal or your floor price unknown — scored neutral.")
@@ -156,8 +163,10 @@ def score_match(maker: MakerProfile, buyer: BuyerNeed, weights: dict[str, float]
         parts.append(f"you {'already ship' if rk else 'have not shipped yet'} to {buyer.region}")
     f["geo"] = (g, ("; ".join(parts) + ".") if parts else "No Incoterm/region information — scored neutral.")
 
-    factors = [FactorScore(key=k, label=FACTOR_LABELS[k], value=round(v, 3), weight=round(w[k], 3),
-                           contribution=round(v * w[k], 4), explanation=e) for k, (v, e) in f.items()]
+    factors = [
+        FactorScore(key=k, label=FACTOR_LABELS[k], value=round(v, 3), weight=round(w[k], 3), contribution=round(v * w[k], 4), explanation=e)
+        for k, (v, e) in f.items()
+    ]
     score = round(sum(x.contribution for x in factors), 4)
     best = max(factors, key=lambda x: x.contribution)
     worst = min(factors, key=lambda x: x.value)

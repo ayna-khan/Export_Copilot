@@ -1,4 +1,5 @@
 """Runtime configuration from environment variables (never hard-code secrets)."""
+
 from __future__ import annotations
 
 import os
