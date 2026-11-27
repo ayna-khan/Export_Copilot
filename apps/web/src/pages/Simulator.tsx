@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { CashTimeline, ProfitHistogram, Tornado } from '../components/charts'
 import { Badge, Card, ErrorBox, Jargon, PageHeader, Skeleton, Stat } from '../components/ui'
 import { fmt, post } from '../lib/api'
-import { rfqBody } from '../lib/session'
+import { getProfile, getRfq, rfqBody } from '../lib/session'
 import type { Mitigation, SimResult } from '../lib/types'
 import { Slider } from './Quote'
 
@@ -14,6 +14,7 @@ export default function Simulator() {
   const [delayMax, setDelayMax] = useState(25)
   const [prodDays, setProdDays] = useState(55)
   const [range, setRange] = useState<[number, number]>([7, 11])
+  const [solo, setSolo] = useState<number | null>(null)
   const [seed, setSeed] = useState(42)
   const [missingCert, setMissingCert] = useState(true)
   const [data, setData] = useState<{ result: SimResult; mitigations: Mitigation[]; inputs: any } | null>(null)
@@ -24,7 +25,10 @@ export default function Simulator() {
     post<{ inputs: any }>('/api/quote', rfqBody()).then(({ inputs }) => {
       const p = Number(inputs.target_price)
       setPrice(p); setRange([Math.round(p * 7.5) / 10, Math.round(p * 13) / 10])
-      setAdvance(Math.round(Number(inputs.advance_pct) * 100)); setProdDays(inputs.production_days)
+      setAdvance(Math.round(Number(inputs.advance_pct) * 100))
+      // The demo order is too big for one workshop: start from the Factory Alliance plan (55 days).
+      const demo = !getRfq() && !getProfile()
+      setProdDays(demo ? 55 : inputs.production_days); setSolo(demo ? inputs.production_days : null)
     }).catch((e) => setErr(e.message))
   }, [])
 
@@ -56,6 +60,7 @@ export default function Simulator() {
             <Slider label={`Price: USD ${(price ?? 0).toFixed(2)}`} min={range[0]} max={range[1]} step={0.05} value={price ?? 0} onChange={setPrice} />
             <Slider label={`Advance: ${advance}%`} min={0} max={100} step={5} value={advance} onChange={setAdvance} />
             <Slider label={`Planned production: ${prodDays} days`} min={30} max={Math.max(120, prodDays)} step={1} value={prodDays} onChange={setProdDays} />
+            {solo !== null && <p className="rounded-xl bg-blue-50 p-2 text-xs text-slateblue">Starts from the Factory Alliance plan (55 days). Working alone, this order needs about {solo} days.</p>}
             <Slider label={`FX volatility: ${fxVol}% / year`} min={0} max={30} step={1} value={fxVol} onChange={setFxVol} />
             <Slider label={`Average defect rate: ${defect}%`} min={1} max={12} step={0.5} value={defect} onChange={setDefect} />
             <Slider label={`Worst production delay: ${delayMax} days`} min={5} max={60} step={1} value={delayMax} onChange={setDelayMax} />
