@@ -28,7 +28,11 @@ export default function Rfq() {
     get<{ rfqs: any[] }>('/api/demo').then((d) => {
       setDemo(d.rfqs)
       const start = getRfq() ?? d.rfqs[0]
-      setText(start.text); setSender(start.sender)
+      // never overwrite what the user already typed while this was loading
+      let typed = false
+      setText((t) => { typed = t.length > 0; return t || start.text })
+      setSender((s) => s || start.sender)
+      if (typed) return
       post<Resp>('/api/rfq/parse', { text: start.text, sender: start.sender }).then(setRes).catch(() => {})
     }).catch(() => setErr('The server is waking up — please try again in a few seconds.'))
   }, [])
