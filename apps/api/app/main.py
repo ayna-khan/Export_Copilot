@@ -612,9 +612,9 @@ class VoiceDna(BaseModel):
     product: str | None
     monthly_capacity_units: int | None
     workers: int | None
-    materials: list[str]
-    machinery: list[str]
-    certifications: list[str]
+    materials: list[str] | None
+    machinery: list[str] | None
+    certifications: list[str] | None
     readback_en: str
     readback_ur: str
 
@@ -631,7 +631,8 @@ def voice_intake(body: VoiceIn) -> dict:
         + llm.wrap_untrusted(body.transcript),
     )
     if res is not None:
-        return {"extracted": res.model_dump(), "extractor": "ai", "provenance": "AI_SUGGESTED — confirm before saving"}
+        data = {k: ([] if v is None and k in ("materials", "machinery", "certifications") else v) for k, v in res.model_dump().items()}
+        return {"extracted": data, "extractor": "ai", "provenance": "AI_SUGGESTED — confirm before saving"}
     return {"extracted": rule_intake(body.transcript), "extractor": "rules", "provenance": "AI_SUGGESTED — confirm before saving"}
 
 
