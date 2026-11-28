@@ -57,7 +57,7 @@ ${screen('Priced backwards, by code', 'ReverseQuote', 'quote', ['Break-even, wal
 ${screen('5,000 futures before saying yes', 'Deal Simulator', 'simulator', ['Delays, FX, raw materials, late payment, defects', 'Cash gap and what matters most', 'Safer terms re-simulated'])}
 ${screen('Small factories, one big order', 'Alliance Builder', 'alliance', ['OR-Tools CP-SAT splits stages across workshops', 'Capacity, minimum quantities, lead time, certificates', 'Partner profiles are simulated'])}
 ${slide('Why it can be trusted', li(['<b>AI for understanding, code for money.</b> The model never calculates a quoted number.', '<b>Provenance on screen:</b> Verified, Public source, You declared, AI suggested, Simulated.', '<b>Honest data:</b> demo buyers, partners and market scores are labelled SIMULATED; unchecked rules say “Needs verification”.', '<b>Private by default:</b> your factory profile stays in your browser; share links expire and can be revoked.', '<b>Decision support</b>, not legal or customs advice.']), 'Glass-box and safety')}
-${slide('How it is built', li(['React + TypeScript PWA · FastAPI · SQLAlchemy + Postgres · Server-Sent Events', 'Groq (free tier): gpt-oss-120b, Qwen 3.8 vision, Whisper; rule-based fallback without it', 'Deterministic engines: pricing, feasibility, Monte-Carlo, matching, CP-SAT alliance and certificate ROI', 'Voice (Urdu / Roman Urdu), photo and form intake · PDF and WhatsApp outputs', 'Automated tests: API, engines, injection, isolation and end-to-end']), 'Technical execution')}
+${slide('How it is built', li(['React + TypeScript PWA · FastAPI · SQLAlchemy + Postgres · Server-Sent Events', 'Groq (free tier): gpt-oss-120b, Qwen 3.8 vision, Whisper; rule-based fallback without it', 'Deterministic engines: pricing, feasibility, Monte-Carlo, matching, CP-SAT alliance and certificate ROI', 'Voice assistant that answers in English, Urdu and Roman Urdu · photo and form intake · PDF and WhatsApp outputs', 'Automated tests: API, engines, injection, isolation and end-to-end']), 'Technical execution')}
 ${slide('Impact and viability', li(['Days of work become minutes; fewer loss-making and fraudulent orders accepted.', 'Free for small makers → subscription for growing exporters → chamber and association licensing → qualified leads and commissions.', 'Cluster Intelligence shows trade bodies which certificates block the most orders.', 'These are plans to be validated with makers; no pilot has run yet.']), 'Business model')}
 ${slide('Roadmap and our ask', li(['Pilot with a Sialkot chamber or association and 10 to 20 makers', 'Real buyer-signal adapters and verified market statistics', 'Partner onboarding for factory alliances', 'Then Faisalabad and Gujranwala', '<b>Made in Pakistan. Sold to the world.</b>']), 'Next')}
 `
@@ -79,7 +79,10 @@ await v.getByRole('button', { name: /Walk-away/ }).first().click(); await pause(
 await v.goto(BASE + '/simulator'); await pause(3500); await v.getByRole('checkbox').uncheck(); await pause(3500); await scroll(4)
 await v.goto(BASE + '/alliance'); await pause(4000); await scroll(2)
 await v.goto(BASE + '/run'); await pause(1000); await v.getByLabel('Buyer inquiry to test').selectOption('rfq-scam'); await v.getByTestId('start-run').click(); await v.getByTestId('decision').waitFor({ timeout: 30000 }); await pause(4000)
-await v.goto(BASE + '/documents'); await pause(3500); await scroll(3); await pause(1500)
+await v.goto(BASE + '/'); await pause(2500); await v.getByRole('button', { name: 'Ask by voice' }).click(); await pause(1200)
+const box = v.getByRole('dialog', { name: 'Voice assistant' })
+await box.getByLabel('Your question').pressSequentially('meri kam az kam qeemat kya hai?', { delay: 40 }); await box.getByRole('button', { name: 'Send' }).click(); await pause(4500)
+await v.goto(BASE + '/documents'); await pause(3000); await scroll(2); await pause(1000)
 const video = v.video()
 await ctx.close()
 renameSync(await video.path(), `${out}/demo-backup.webm`)

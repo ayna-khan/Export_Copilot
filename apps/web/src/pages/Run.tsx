@@ -26,6 +26,7 @@ export default function Run() {
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [wa, setWa] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState<string | null>(null)
   const queue = useRef<any[]>([])
   const timer = useRef<number | null>(null)
   const t0 = useRef(0)
@@ -129,9 +130,11 @@ export default function Run() {
                       {ev?.ms !== undefined && <span className="text-xs text-ink-soft tabular">{ev.ms} ms</span>}
                     </div>
                     <AnimatePresence mode="wait">
-                      <motion.p key={status} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-ink-soft">
+                      <motion.button type="button" key={status} initial={{ opacity: 0 }} animate={{ opacity: 1 }} aria-expanded={expanded === s.key}
+                        onClick={() => setExpanded((k) => (k === s.key ? null : s.key))}
+                        className={`block w-full text-left text-sm text-ink-soft ${expanded === s.key ? '' : 'line-clamp-1'}`}>
                         {status === 'running' ? ev?.message : ev?.finding ?? 'Waiting…'}
-                      </motion.p>
+                      </motion.button>
                     </AnimatePresence>
                   </div>
                 </motion.li>

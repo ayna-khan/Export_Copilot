@@ -118,12 +118,14 @@ export function BuyersPage() {
                 <div className="text-right"><div className="text-3xl font-extrabold tabular text-green-900">{Math.round(m.match.score * 100)}%</div><div className="text-xs text-ink-soft">match</div></div>
               </div>
               <p className="mt-2 text-sm">Wants: <b>{m.signal.product_interest}</b>{m.signal.quantity ? ` · ${fmt.int(m.signal.quantity)} pcs` : ''}{m.signal.indicative_price_usd ? ` · ~USD ${m.signal.indicative_price_usd}` : ''}</p>
+              <details className="mt-2"><summary className="cursor-pointer text-sm font-semibold text-green-700">Why this match?</summary>
               <ul className="mt-3 space-y-1.5">{m.match.factors.map((f) => (
                 <li key={f.key} className="grid grid-cols-[120px_1fr_40px] items-center gap-2 text-xs" title={f.explanation}>
                   <span className="text-ink-soft">{f.label}</span><Meter value={f.value} color={f.value < 0.4 ? '#C0392B' : '#0B6B3A'} /><span className="text-right tabular">{Math.round(f.value * 100)}</span>
                 </li>))}</ul>
               <p className="mt-3 text-sm text-ink-soft"><b className="text-ink">Why this buyer:</b> {m.match.why}</p>
               <p className="mt-1 text-xs text-ink-soft">Evidence: {m.signal.evidence} (retrieved {m.signal.retrieved_at}, confidence {Math.round(m.signal.confidence * 100)}%)</p>
+              </details>
               <button className="btn-ghost mt-3 min-h-[40px]" onClick={() => setOpen(open === m.signal.id ? null : m.signal.id)}><Mail size={16} />{open === m.signal.id ? 'Hide' : 'Draft outreach email'}</button>
               {open === m.signal.id && <pre className="mt-2 whitespace-pre-wrap rounded-xl bg-green-50 p-3 text-xs">{m.outreach}</pre>}
             </div>))}

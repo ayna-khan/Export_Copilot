@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { localStorageSafe } from './api'
 
-export type Lang = 'en' | 'ur'
+export type Lang = 'en' | 'ur' | 'roman'
 
 export interface Explain {
   title: string
@@ -29,6 +29,9 @@ interface State {
   setFontScale: (n: number) => void
   openExplain: (e: Explain) => void
   closeExplain: () => void
+  agentOpen: boolean
+  openAgent: () => void
+  closeAgent: () => void
 }
 
 export const useApp = create<State>((set) => ({
@@ -39,4 +42,7 @@ export const useApp = create<State>((set) => ({
   setFontScale: (fontScale) => { localStorageSafe('ec_fs', String(fontScale)); set({ fontScale }) },
   openExplain: (explain) => set({ explain }),
   closeExplain: () => set({ explain: null }),
+  agentOpen: false,
+  openAgent: () => set({ agentOpen: true }),
+  closeAgent: () => set({ agentOpen: false }),
 }))

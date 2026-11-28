@@ -234,7 +234,8 @@ export function SettingsPage() {
       <Card title="Display">
         <div className="flex flex-wrap items-center gap-3"><span className="label">Language</span>
           <button className={`chip min-h-[40px] px-4 ${lang === 'en' ? 'bg-green-900 text-white' : 'bg-green-100'}`} onClick={() => setLang('en')}>English</button>
-          <button className={`chip min-h-[40px] px-4 urdu ${lang === 'ur' ? 'bg-green-900 text-white' : 'bg-green-100'}`} onClick={() => setLang('ur')}>اردو</button></div>
+          <button className={`chip min-h-[40px] px-4 urdu ${lang === 'ur' ? 'bg-green-900 text-white' : 'bg-green-100'}`} onClick={() => setLang('ur')}>اردو</button>
+          <button className={`chip min-h-[40px] px-4 ${lang === 'roman' ? 'bg-green-900 text-white' : 'bg-green-100'}`} onClick={() => setLang('roman')}>Roman Urdu</button></div>
         <div className="mt-4"><Slider label={`Text size: ${fontScale}px`} min={15} max={22} step={1} value={fontScale} onChange={setFontScale} /></div>
       </Card>
       <Card title="Data in this browser">

@@ -37,6 +37,14 @@ One button runs the whole pipeline and streams each step live (Server-Sent Event
 
 Also included: an interactive **ReverseQuote** with sliders, a **Deal Simulator** with what-if sliders and re-simulated safer terms, the **Alliance Builder** (untick partners to re-optimise), the **Negotiation Dojo** (walk-away guardrail plus a deterministic scorecard), the **Export Passport** (signed, expiring, revocable share links, a server-side QR code and a public verify page), the **Certification ROI Planner** (CP-SAT, cross-checked against brute force), **voice intake** in Urdu/Roman Urdu with read-back confirmation, the **Documents Center**, and **Settings & Privacy** (export and delete my data).
 
+## Voice assistant and three languages
+
+- Tap the gold microphone (or **Ask by voice**) and speak or type a question in **English, Urdu or Roman Urdu**. The answer comes back in the same language and is read aloud. Say "price kholo" and it opens that screen.
+- Facts come from the same tested engines as the Run. The AI only words the reply, and a reply containing a number that is not in those facts is discarded for a built-in answer. Screen changes are decided by code from your own words.
+- The interface switches between **English, اردو and Roman Urdu**. Navigation, page titles, summaries and the assistant are translated; detailed tables and explanations are still mostly English.
+- Speech recognition and spoken replies use the browser (Chrome works best). Devices without an Urdu voice read the Roman Urdu version.
+- The home screen is a grid of large icons, one per part of the app.
+
 ## Use it for your own factory
 
 - **Tell us about your factory** by voice (Urdu / Roman Urdu / English, with read-back), by photo (**Machine Eye**) or with a form. Every screen then uses your capacity, certificates and costs. The profile stays in your browser and is not stored on our server for guests.
@@ -77,7 +85,7 @@ Or run everything with Docker: `docker compose up --build`.
 **Tests**
 
 ```bash
-cd apps/api && pytest -q            # 52 tests: engines (incl. property-based), extraction, injection, auth/isolation
+cd apps/api && pytest -q            # 61 tests: engines (incl. property-based), extraction, injection, auth/isolation
 cd apps/web && npx playwright install chromium && npm test   # e2e demo path (API + web must be running)
 ```
 
@@ -113,7 +121,7 @@ DEPENDENCIES.md      every package, API, model, dataset and font, with licences
 | PDF/WhatsApp documents, auth, isolation, share links, audit log | Certification costs and durations (labelled SIMULATED ASSUMPTION) |
 | LLM extraction/rewording, Machine Eye, scan reading and speech-to-text when `GROQ_API_KEY` is set | — |
 
-**Known limits and roadmap:** AI features were built against Groq's documented API and should be exercised with a real key; buyer matching uses lexical (word-overlap) similarity rather than embeddings; no real buyer-signal ingestion or partner onboarding yet; Urdu covers navigation, page summaries, read-backs and share summaries but not every label; database tables are created at start-up (no migration tool yet); no dark theme. Decision support only. This is not legal or customs advice.
+**Known limits and roadmap:** AI features were built against Groq's documented API and should be exercised with a real key; buyer matching uses lexical (word-overlap) similarity rather than embeddings; no real buyer-signal ingestion or partner onboarding yet; Urdu and Roman Urdu cover navigation, page titles and summaries, the assistant, read-backs and share summaries, but not every label; database tables are created at start-up (no migration tool yet); no dark theme. Decision support only. This is not legal or customs advice.
 
 ## Originality & disclosure
 

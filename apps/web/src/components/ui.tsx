@@ -1,7 +1,7 @@
-import { AlertTriangle, BadgeCheck, Bot, FlaskConical, HelpCircle, Link2, Loader2, UserRound } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, Bot, FlaskConical, HelpCircle, Info, Link2, Loader2, UserRound } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useApp, type Explain, type Provenance } from '../lib/store'
-import { PAGE_UR } from '../lib/i18n'
+import { PAGE, pick, tr } from '../lib/i18n'
 
 const BADGE: Record<Provenance['kind'], { label: string; cls: string; icon: ReactNode; help: string }> = {
   VERIFIED_DOCUMENT: { label: 'Verified', cls: 'bg-green-900 text-white', icon: <BadgeCheck size={12} />, help: 'Checked against an uploaded document.' },
@@ -103,17 +103,23 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => vo
   )
 }
 
-export function PageHeader({ title, subtitle, children, eyebrow }: { title: string; subtitle?: ReactNode; children?: ReactNode; eyebrow?: string }) {
-  const urdu = useApp((s) => s.lang) === 'ur' ? PAGE_UR[window.location.pathname] : undefined
+export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children?: ReactNode; eyebrow?: string }) {
+  const lang = useApp((s) => s.lang)
+  const [more, setMore] = useState(false)
+  const page = PAGE[window.location.pathname]
+  const ur = lang === 'ur' ? 'urdu' : ''
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="max-w-3xl">
-        {eyebrow && <div className="label text-gold-dark">{eyebrow}</div>}
-        <h1 className="h-section">{title}</h1>
-        {urdu && <p className="urdu mt-2 text-lg text-green-900" dir="rtl" lang="ur">{urdu}</p>}
-        {subtitle && <p className="mt-2 text-ink-soft">{subtitle}</p>}
+    <header className="mb-4">
+      <div className="flex flex-wrap items-center gap-2" dir={lang === 'ur' ? 'rtl' : 'ltr'}>
+        <h1 className={`h-section ${ur}`}>{page && lang !== 'en' ? pick(page.title, lang) : title}</h1>
+        {subtitle && (
+          <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} aria-label={tr('info', 'en')}
+            className={`grid h-9 w-9 place-items-center rounded-full border border-line ${more ? 'bg-green-900 text-white' : 'bg-white text-green-900'}`}><Info size={18} /></button>
+        )}
+        {children && <div className="flex flex-wrap gap-1.5">{children}</div>}
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      {page && <p className={`mt-1 text-ink-soft ${ur}`} dir={lang === 'ur' ? 'rtl' : 'ltr'}>{pick(page.summary, lang)}</p>}
+      {more && subtitle && <p className="mt-2 max-w-3xl rounded-xl border border-line bg-white p-3 text-sm text-ink-soft">{subtitle}</p>}
     </header>
   )
 }

@@ -32,6 +32,7 @@ Every package, API, model, dataset and font used by Export Copilot. Updated as w
 | Groq API (free tier), model `openai/gpt-oss-120b` (`LLM_MODEL`) | RFQ field extraction, Roman-Urdu intake, rewording | Optional. Never does arithmetic used in quotes. Rule-based fallback without it. |
 | Groq API, model `qwen/qwen3.8-27b` (`VISION_MODEL`, preview model) | Machine Eye photos, reading scanned RFQs | Optional. Results are AI suggested until confirmed. |
 | Groq API, model `whisper-large-v3-turbo` (`STT_MODEL`) | Speech-to-text when the browser has none | Optional. Audio is not stored by us. |
+| Web Speech Synthesis API (browser) | Reads the assistant's answers aloud | Built into the browser; voices depend on the device. |
 | Web Speech API (browser) | Voice intake (ur-PK / en-PK) | Built into the browser; no data sent to us beyond the transcript. |
 
 ## Datasets (all in `apps/api/seeds/`, every record carries provenance)

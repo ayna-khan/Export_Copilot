@@ -11,7 +11,8 @@
 | 1:05 | Alliance | "12,000 balls is too many for one workshop. CP-SAT builds a three-workshop alliance. A small factory can't fill this order, but three together can." |
 | 1:20 | Simulator | "5,000 simulated futures. About 19% chance of loss, and most of that risk comes from the missing BSCI audit. Untick it: the loss chance falls to about 5%. The Certification ROI planner shows the audit pays back in months." |
 | 1:35 | Run → scam inquiry | "Now an 'urgent' Gmail order with an overpayment cheque and a vendor fee: NO-GO. The Trust Shield explains why." |
-| 1:45 | Documents | "Quotation PDF and a WhatsApp summary in English and Urdu, with provenance on every number. Your factory is local. Your opportunities aren't." |
+| 1:40 | Gold microphone | Ask aloud: "meri kam az kam qeemat kya hai?" "It answers in Roman Urdu, from the same tested numbers." |
+| 1:48 | Documents | "Quotation PDF and a WhatsApp summary in English and Urdu, with provenance on every number. Your factory is local. Your opportunities aren't." |
 
 ## 5-minute live pitch outline
 1. **Problem (45 s):** talent isn't the gap, access to intelligence is. Days per quote, scams, compliance fear.

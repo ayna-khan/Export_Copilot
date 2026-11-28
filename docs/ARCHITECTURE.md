@@ -13,6 +13,7 @@
    │     discovery.py       Export DNA ladder, market ranking
    │     negotiation.py     Dojo: deterministic buyer moves, LLM only rephrases
    │     voice.py           Roman-Urdu fallback parser
+   │     assistant.py       voice agent: engine facts → worded reply (EN/UR/Roman), number guard
    │     vision.py          Machine Eye, scan OCR, upload type sniffing
    │     cluster.py         anonymised aggregates for chambers
    ├── app/profile.py       validated per-request factory profile

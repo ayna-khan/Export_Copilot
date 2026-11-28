@@ -66,3 +66,39 @@ test('a pasted inquiry flows into pricing', async ({ page }) => {
   await page.getByTestId('start-run').click()
   await expect(page.getByTestId('decision')).toBeVisible({ timeout: 30_000 })
 })
+
+test('home icons take you to each part', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('main').getByRole('link', { name: 'Price', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'ReverseQuote' })).toBeVisible()
+})
+
+test('assistant answers in English, Urdu and Roman Urdu', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Ask by voice' }).click()
+  const box = page.getByRole('dialog', { name: 'Voice assistant' })
+  const ask = async (q: string, n: number) => {
+    await box.getByLabel('Your question').fill(q)
+    await box.getByRole('button', { name: 'Send' }).click()
+    const reply = box.getByTestId('agent-reply').nth(n)
+    await expect(reply).toBeVisible({ timeout: 30_000 })
+    return reply
+  }
+  await expect(await ask('What is my lowest price?', 0)).toContainText('8.36')
+  await expect(await ask('میری کم از کم قیمت کیا ہے؟', 1)).toContainText(/[\u0600-\u06ff]{3}/)
+  const roman = await ask('meri kam az kam qeemat kya hai?', 2)
+  await expect(roman).toContainText(/hai|se|aap/i)
+  await roman.getByRole('button', { name: /Open/ }).click()
+  await expect(page.getByRole('heading', { name: 'ReverseQuote' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('interface switches to Urdu and Roman Urdu', async ({ page }) => {
+  await page.goto('/quote')
+  await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'Roman' }).click()
+  await expect(page.getByRole('heading', { name: 'Qeemat ka hisaab' })).toBeVisible()
+  await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'اردو' }).click()
+  await expect(page.getByRole('heading', { name: 'قیمت کا حساب' })).toBeVisible()
+})
