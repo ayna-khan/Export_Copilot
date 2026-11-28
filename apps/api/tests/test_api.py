@@ -213,3 +213,42 @@ def test_dojo_session_survives_a_new_instance():
     r = client.post("/api/dojo/reply", json={"session_id": sid, "message": "Our price is 9.80 with 30% advance"})
     assert r.status_code == 200
     assert client.post("/api/dojo/reply", json={"session_id": "nope", "message": "hello"}).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("question", "lang", "intent"),
+    [
+        ("What is the lowest price I can accept?", "en", "walkaway"),
+        ("میری کم از کم قیمت کیا ہے؟", "ur", "walkaway"),
+        ("meri kam az kam qeemat kya hai?", "roman", "walkaway"),
+        ("kya yeh buyer dhoka to nahi hai", "roman", "scam"),
+        ("کون سے سرٹیفکیٹ چاہئیں؟", "ur", "compliance"),
+    ],
+)
+def test_assistant_replies_in_the_language_of_the_question(question, lang, intent):
+    r = client.post("/api/assistant", json={"message": question}).json()
+    assert r["lang"] == lang and r["intent"] == intent and r["source"] == "rules"
+    urdu_letters = sum("\u0600" <= c <= "\u06ff" for c in r["reply"])
+    assert (urdu_letters > 10) == (lang == "ur")
+    if intent == "walkaway":
+        assert "8.36" in r["reply"]
+
+
+def test_assistant_navigation_comes_only_from_the_makers_words():
+    assert client.post("/api/assistant", json={"message": "price kholo"}).json()["navigate"] is True
+    assert client.post("/api/assistant", json={"message": "what is my price"}).json()["navigate"] is False
+
+
+def test_assistant_rejects_invented_numbers(monkeypatch):
+    from app.services import assistant
+
+    def fake(model_cls, *_a, **_k):
+        return model_cls(reply="Sell at USD 1.00 each.", reply_roman="")
+
+    monkeypatch.setattr(assistant.llm, "structured", fake)
+    r = client.post("/api/assistant", json={"message": "what is my walk away price"}).json()
+    assert r["source"] == "rules" and "1.00" not in r["reply"] and "8.36" in r["reply"]
+
+    monkeypatch.setattr(assistant.llm, "structured", lambda m, *_a, **_k: m(reply="کم از کم ۸٫۳۶ ڈالر", reply_roman="kam az kam 8.36"))
+    ok = client.post("/api/assistant", json={"message": "میری کم از کم قیمت"}).json()
+    assert ok["source"] == "ai" and ok["speech_roman"] == "kam az kam 8.36"

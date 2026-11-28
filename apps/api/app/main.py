@@ -27,7 +27,7 @@ from app.config import settings
 from app.db import AuditLog, FactoryProfile, SharePackage, User, audit, get_db, init_db
 from app.documents import generate
 from app.security.auth import current_user, hash_password, make_token, rate_limit, sign_share, verify_password, verify_share
-from app.services import cluster, compliance, discovery, negotiation, pipeline, trust, vision
+from app.services import assistant, cluster, compliance, discovery, negotiation, pipeline, trust, vision
 from app.services.rfq import parse
 from engines import alliance, cert_roi, matching, reversequote, simulator
 
@@ -290,17 +290,38 @@ async def machine_eye(files: list[UploadFile] = File(...)) -> dict:
 
 
 @app.post("/api/voice/transcribe", dependencies=[Depends(rate_limit(10, 60))])
-async def voice_transcribe(file: UploadFile = File(...)) -> dict:
+async def voice_transcribe(file: UploadFile = File(...), language: str = "ur") -> dict:
     data = await _read_limited(file, settings().upload_max_mb * 1024 * 1024)
     kind = vision.sniff_audio(data)
     if not kind:
         raise HTTPException(415, "Unsupported audio format.")
     from app.ai import llm
 
-    text = await run_in_threadpool(llm.transcribe, data, *kind)
+    text = await run_in_threadpool(llm.transcribe, data, *kind, language if language in ("en", "ur") else None)
     if not text:
         raise HTTPException(503, "Voice transcription is not available right now. Please type instead.")
     return {"transcript": text, "provenance": "AI_SUGGESTED — confirm before saving"}
+
+
+# ---------- Voice agent ----------
+class AssistantIn(BaseModel):
+    message: str = Field(min_length=1, max_length=600)
+    lang: assistant.Lang | None = None  # None: reply in the language of the question
+    rfq_text: str | None = Field(default=None, max_length=20000)
+    history: list[str] = Field(default_factory=list, max_length=6)
+
+
+@app.post("/api/assistant", dependencies=[Depends(rate_limit(30, 60))])
+def assistant_ep(body: AssistantIn) -> dict:
+    demo = seeds.rfq("rfq-nordfeld")
+    return assistant.answer(
+        body.message,
+        body.rfq_text or demo["text"],
+        seeds.factory(),
+        sender=None if body.rfq_text else demo.get("sender"),
+        lang=body.lang,
+        history=[h[:200] for h in body.history],
+    ).model_dump()
 
 
 # ---------- Cluster intelligence ----------
