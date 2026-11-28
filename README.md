@@ -121,7 +121,7 @@ DEPENDENCIES.md      every package, API, model, dataset and font, with licences
 | PDF/WhatsApp documents, auth, isolation, share links, audit log | Certification costs and durations (labelled SIMULATED ASSUMPTION) |
 | LLM extraction/rewording, Machine Eye, scan reading and speech-to-text when `GROQ_API_KEY` is set | — |
 
-**Known limits and roadmap:** AI features were built against Groq's documented API and should be exercised with a real key; buyer matching uses lexical (word-overlap) similarity rather than embeddings; no real buyer-signal ingestion or partner onboarding yet; Urdu and Roman Urdu cover navigation, page titles and summaries, the assistant, read-backs and share summaries, but not every label; database tables are created at start-up (no migration tool yet); no dark theme. Decision support only. This is not legal or customs advice.
+**Known limits and roadmap:** AI features were checked on the live site with test inputs, but not with a real microphone or real shop-floor photos, and Groq's free tier has rate limits; buyer matching uses lexical (word-overlap) similarity rather than embeddings; no real buyer-signal ingestion or partner onboarding yet; Urdu and Roman Urdu cover navigation, page titles and summaries, the assistant, read-backs and share summaries, but not every label; database tables are created at start-up (no migration tool yet); no dark theme. Decision support only. This is not legal or customs advice.
 
 ## Originality & disclosure
 
